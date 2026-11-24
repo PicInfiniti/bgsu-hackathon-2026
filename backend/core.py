@@ -10,6 +10,7 @@ from pathlib import Path
 from .extraction_schema import CATEGORIES, SENSITIVE_TOPICS
 from .grouping import annotate_shared_records
 from .vocabulary import clean_tags, is_sensitive
+from .security import dump, load
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = json.loads((ROOT / 'data/demo.json').read_text(encoding='utf-8'))  # utf-8: Windows would read '·' as 'Â·'
@@ -175,7 +176,7 @@ class Store:
 
     def list(self):
         with self.connect() as db:
-            meetings = [json.loads(row[0]) for row in db.execute('SELECT body FROM meetings')]
+            meetings = [load(row[0]) for row in db.execute('SELECT body FROM meetings')]
         for meeting in meetings:
             meeting['items'] = annotate_shared_records(meeting['items'], meeting, DEMO['players'])
         return sorted(meetings, key=lambda m: (m['date'], m['id']), reverse=True)
@@ -201,10 +202,10 @@ class Store:
                     if isinstance(value, list):
                         return [walk(v) for v in value]
                     return repair_text(value)
-                original = json.loads(body)
+                original = load(body)
                 repaired = walk(original)
                 if repaired != original:
-                    db.execute('UPDATE meetings SET body = ? WHERE id = ?', (json.dumps(repaired), mid))
+                    db.execute('UPDATE meetings SET body = ? WHERE id = ?', (dump(repaired), mid))
                     fixed += 1
         return fixed
 
@@ -242,12 +243,12 @@ class Store:
                     raise ValueError('Extraction draft not found. Extract again before approval.')
                 if row[1]:
                     raise ValueError('This extraction was already approved. Reload the notebook.')
-                run = json.loads(row[0])
+                run = load(row[0])
                 if run['meeting'] != validate_meeting(raw):
                     raise ValueError('Meeting changed after extraction. Extract again before approval.')
                 baseline = run['items']
                 meeting['origin'] = run['origin']
-            db.execute('INSERT INTO meetings VALUES (?, ?)', (meeting['id'], json.dumps(meeting)))
+            db.execute('INSERT INTO meetings VALUES (?, ?)', (meeting['id'], dump(meeting)))
             fields = ('player_id', 'player_ids', 'kind', 'text', 'topic', 'skill', 'quote', 'due_date', 'deadline_text', 'confidence', 'scope')
             originals = {i['id']: i for i in baseline}
             seen = set()
@@ -264,12 +265,12 @@ class Store:
                            for key in fields if (before.get(key) if before else None) != saved.get(key)}
                 status = 'added' if before is None else 'edited' if changes else 'unchanged'
                 db.execute('INSERT INTO record_edits VALUES (?, ?, ?, ?, ?, ?)',
-                           (str(uuid.uuid4()), meeting['id'], extraction_id, draft_id, status, json.dumps(changes)))
+                           (str(uuid.uuid4()), meeting['id'], extraction_id, draft_id, status, dump(changes)))
             for draft_id, before in originals.items():
                 if draft_id not in seen:
                     changes = {key: {'before': before.get(key), 'after': None} for key in fields if key in before}
                     db.execute('INSERT INTO record_edits VALUES (?, ?, ?, ?, ?, ?)',
-                               (str(uuid.uuid4()), meeting['id'], extraction_id, draft_id, 'deleted', json.dumps(changes)))
+                               (str(uuid.uuid4()), meeting['id'], extraction_id, draft_id, 'deleted', dump(changes)))
             if extraction_id:
                 db.execute('UPDATE extraction_runs SET saved_meeting_id = ? WHERE id = ?', (meeting['id'], extraction_id))
         meeting['items'] = annotate_shared_records(meeting['items'], meeting, DEMO['players'])
@@ -280,7 +281,7 @@ class Store:
         body = dict(meeting=meeting, items=items, warnings=warnings, origin=origin, raw_output=raw_output,
                     created_at=datetime.now().replace(microsecond=0).isoformat())
         with self.connect() as db:
-            db.execute('INSERT INTO extraction_runs VALUES (?, ?, NULL)', (run_id, json.dumps(body)))
+            db.execute('INSERT INTO extraction_runs VALUES (?, ?, NULL)', (run_id, dump(body)))
         return run_id
 
     def import_reviewed(self, records):
@@ -308,7 +309,7 @@ class Store:
         with self.connect() as db:
             for meeting in restored:
                 db.execute('INSERT OR IGNORE INTO meetings VALUES (?, ?)',
-                           (meeting['id'], json.dumps(meeting)))
+                           (meeting['id'], dump(meeting)))
             return db.total_changes
 
     def seed_pack(self):
@@ -318,7 +319,7 @@ class Store:
 
     def unsaved_runs(self):
         with self.connect() as db:
-            return [(row[0], json.loads(row[1])) for row in db.execute('SELECT id, body FROM extraction_runs WHERE saved_meeting_id IS NULL')]
+            return [(row[0], load(row[1])) for row in db.execute('SELECT id, body FROM extraction_runs WHERE saved_meeting_id IS NULL')]
 
     def complete(self, meeting_id, item_id, completed):
         if not isinstance(completed, bool):
@@ -327,11 +328,11 @@ class Store:
             row = db.execute('SELECT body FROM meetings WHERE id = ?', (meeting_id,)).fetchone()
             if not row:
                 raise KeyError('Meeting not found.')
-            meeting = json.loads(row[0])
+            meeting = load(row[0])
             item = next((x for x in meeting['items'] if x['id'] == item_id and x['kind'] == 'action'), None)
             if not item:
                 raise KeyError('Action item not found.')
             item['completed'] = completed
-            db.execute('UPDATE meetings SET body = ? WHERE id = ?', (json.dumps(meeting), meeting_id))
+            db.execute('UPDATE meetings SET body = ? WHERE id = ?', (dump(meeting), meeting_id))
         meeting['items'] = annotate_shared_records(meeting['items'], meeting, DEMO['players'])
         return meeting

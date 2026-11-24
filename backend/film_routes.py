@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 
 from . import aivana, aivana_notes
+from . import security
 from . import coach_logic as logic
 from .core import DEMO
 from .film import ConflictError, FilmRoom, next_game, repeat_corrections
@@ -60,7 +61,7 @@ def register(app: FastAPI, store, notebook, film: FilmRoom):
         mode = (body or {}).get('mode', 'live')
         if mode not in ('demo', 'live'):
             raise ValueError('Choose demo or live mode.')
-        return mode
+        return 'demo' if security.private_mode() else mode
 
     # ---------- films ----------
     @app.get('/api/films')

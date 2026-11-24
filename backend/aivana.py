@@ -6,6 +6,7 @@ import urllib.request
 
 API = 'https://api.aivana.ai/v1/'
 from .extraction_schema import SCHEMA
+from .security import Pseudonymizer, private_mode
 
 
 
@@ -15,11 +16,54 @@ class AivanaError(Exception):
         self.status = status
 
 
+class _Unmasked:
+    """Wraps the HTTP response so player codes are mapped back to the coach's words in code."""
+    def __init__(self, response, pseudo):
+        self.response, self.pseudo = response, pseudo
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.response.close()
+        return False
+
+    def read(self, *args):
+        return self.pseudo.unmask_json_text(self.response.read(*args).decode('utf-8')).encode('utf-8')
+
+    def __iter__(self):
+        for raw in self.response:
+            yield self.pseudo.unmask_json_text(raw.decode('utf-8')).encode('utf-8')
+
+    def close(self):
+        self.response.close()
+
+
+def protect(body):
+    """Pseudonymize a request: no real player name, nickname or jersey number leaves this computer."""
+    from .core import DEMO
+    pseudo = Pseudonymizer(DEMO['players'])
+    keep = {k: body[k] for k in ('response_format', 'attachments') if k in body}  # schemas and images are not text to mask
+    masked = {**pseudo.mask({k: v for k, v in body.items() if k not in keep}), **keep}
+    if pseudo.to_code:
+        codes = {pid: c for pid, c in pseudo.roster_codes().items() if pid.startswith('p')}
+        note = f"{pseudo.guidance()} Codes by player_id: {json.dumps(codes)}. Codes starting with NAME are names shared by several players: leave them unmatched."
+        masked['system'] = f"{masked.get('system', '')} {note}".strip()
+    return masked, pseudo
+
+
 def open_request(endpoint, body):
+    if private_mode():
+        raise AivanaError('Private mode is on, so nothing is sent to Aivana. Turn it off in Settings → Privacy to use AI features.', 403)
+    body, pseudo = protect(body)
+    return _Unmasked(_send(endpoint, body), pseudo)
+
+
+def _send(endpoint, body):
     key = os.environ.get('AIVANA_API_KEY', '')
     if not key:
         raise AivanaError('Set AIVANA_API_KEY in the backend environment, then restart the backend.', 503)
-    req = urllib.request.Request(API + endpoint, data=json.dumps(body).encode(), headers={'X-API-Key': key, 'Content-Type': 'application/json'}, method='POST')
+    req = urllib.request.Request(API + endpoint, data=json.dumps(body, ensure_ascii=False).encode('utf-8'), headers={'X-API-Key': key, 'Content-Type': 'application/json'}, method='POST')
     try:
         return urllib.request.urlopen(req, timeout=75)
     except urllib.error.HTTPError as error:

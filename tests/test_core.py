@@ -13,6 +13,8 @@ from backend.core import DEMO, Store, demo_extract, validate_item, validate_meet
 
 class CoachTests(unittest.TestCase):
     def setUp(self):
+        from backend import security
+        security.set_private_mode(False)  # the Aivana adapter tests below exercise Live mode (mocked)
         self.meeting = copy.deepcopy(DEMO['samples'][0])
         self.meeting.update(approved=True, origin='demo')
 

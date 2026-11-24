@@ -31,6 +31,7 @@ def client_for(directory):
     notebook = Notebook(path)
     room = FilmRoom(path, os.path.join(directory, 'film'))
     app = FastAPI()
+    notebook.update_settings({'privacy': {'private_mode': False}})  # these tests exercise Live (mocked) answers
     notebook_routes.register(app, store, notebook, film_room=room)
     film_routes.register(app, store, notebook, room)
     return TestClient(app), store, notebook, room

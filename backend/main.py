@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
 from . import aivana
@@ -16,10 +17,28 @@ from .notebook_routes import create_notebook, register
 from .film import FilmRoom
 from . import film_routes
 from . import strategy
+from . import security
 from . import roster as roster_mod
 
 load_environment()
-app = FastAPI(title='Falcon Follow-up prototype')
+app = FastAPI(title='Falcon Follow-up prototype', docs_url=None, redoc_url=None, openapi_url=None)
+# Only the local app may call the API from a browser.
+app.add_middleware(CORSMiddleware, allow_origins=['http://127.0.0.1:5174', 'http://localhost:5174'],
+                   allow_methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allow_headers=['Content-Type'])
+
+
+@app.middleware('http')
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'DENY'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+    response.headers['Permissions-Policy'] = 'camera=(), geolocation=()'
+    if request.url.path.startswith('/api/'):
+        response.headers['Cache-Control'] = 'no-store'  # player data is never cached by the browser
+    return response
+
+
 db_path = Path(os.environ.get('COACH_DB_PATH', Path(__file__).with_name('coach.sqlite3')))
 store = Store(db_path)
 store.seed_pack()
@@ -42,7 +61,8 @@ film_routes.register(app, store, notebook, film_room)
 
 @app.get('/api/health')
 def health():
-    return {'ok': True, 'aivana_configured': bool(os.environ.get('AIVANA_API_KEY'))}
+    return {'ok': True, 'aivana_configured': bool(os.environ.get('AIVANA_API_KEY')),
+            'encryption': security.encryption_enabled(), 'private_mode': security.private_mode()}
 
 
 @app.get('/api/meta/categories')

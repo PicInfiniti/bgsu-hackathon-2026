@@ -12,6 +12,7 @@ from .core import DEMO
 from .notebook import Notebook, build_ics, expand_events, parse_data_url
 from .assistant_router import Brain
 from . import schedule_tools as sched
+from . import security
 
 PLAYERS = DEMO['players']
 NOT_FOUND = "I couldn't find that in your notes."
@@ -35,7 +36,9 @@ def register(app: FastAPI, store, notebook: Notebook, extra_notifications=None, 
         mode = body.get('mode', 'live') if isinstance(body, dict) else 'live'
         if mode not in ('demo', 'live'):
             raise ValueError('Choose demo or live mode.')
-        return mode
+        return 'demo' if security.private_mode() else mode  # Private mode: code-only answers, no AI calls
+
+    security.set_private_mode(notebook.settings()['privacy']['private_mode'])
 
     # ---------- notes ----------
     @app.get('/api/notes')
@@ -322,7 +325,9 @@ def register(app: FastAPI, store, notebook: Notebook, extra_notifications=None, 
     @app.patch('/api/settings')
     def update_settings(body: dict):
         try:
-            return notebook.update_settings(body)
+            saved = notebook.update_settings(body)
+            security.set_private_mode(saved['privacy']['private_mode'])
+            return saved
         except ValueError as error:
             raise fail(error) from None
 

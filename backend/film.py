@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .notebook import parse_data_url, now_iso
+from .security import seal, unseal
 
 MAX_UPLOAD = 20 * 1024 * 1024 * 1024  # 20 GB: no low cap; game film is big
 VIDEO_EXTS = ('mp4', 'm4v', 'mov', 'webm', 'ogv', 'ogg', 'avi', 'mkv', 'wmv', 'flv', 'mpg', 'mpeg', 'm2ts', 'mts', 'ts', '3gp', 'f4v', 'asf', 'vob', 'mxf')
@@ -612,6 +613,7 @@ class FilmRoom:
     # ---------- notes at a time ----------
     def _note_row(self, db, row):
         note = dict(row)
+        note['text'] = unseal(note['text'])  # stored encrypted
         note['tags'] = json.loads(note.pop('tags_json') or '[]')
         note['player_ids'] = [r[0] for r in db.execute('SELECT player_id FROM film_note_players WHERE film_note_id = ?', (row['id'],))]
         note['show_in_pack'] = bool(note['show_in_pack'])
@@ -663,6 +665,8 @@ class FilmRoom:
 
     def create_film_note(self, film_id, raw, roster):
         fields, players = self._note_fields(raw, roster)
+        if 'text' in fields:
+            fields['text'] = seal(fields['text'])
         with self.connect() as db:
             self._film(db, film_id)
             cols = ', '.join(fields)
@@ -673,6 +677,8 @@ class FilmRoom:
 
     def update_film_note(self, note_id, raw, roster):
         fields, players = self._note_fields(raw, roster, partial=True)
+        if 'text' in fields:
+            fields['text'] = seal(fields['text'])
         with self.connect() as db:
             if not db.execute('SELECT 1 FROM film_notes WHERE id = ?', (note_id,)).fetchone():
                 raise KeyError('Film note not found.')

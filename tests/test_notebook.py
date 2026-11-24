@@ -26,6 +26,7 @@ def client_for(directory):
     store.seed_pack()
     notebook = Notebook(os.path.join(directory, 'coach.sqlite3'))
     app = FastAPI()
+    notebook.update_settings({'privacy': {'private_mode': False}})  # these tests exercise Live (mocked) answers
     register(app, store, notebook)
     return TestClient(app), store, notebook
 

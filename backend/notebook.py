@@ -5,6 +5,7 @@ import json
 import re
 import sqlite3
 import uuid
+from .security import seal, unseal
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -23,7 +24,7 @@ DATA_URL = re.compile(r'^data:(image/(?:png|jpeg));base64,([A-Za-z0-9+/=\s]+)$')
 NOTIFICATION_KINDS = ('review', 'late', 'due_tomorrow', 'next_up', 'recap')
 DEFAULT_SETTINGS = {'game_day': 'saturday', 'day_labels': {}, 'notification_kinds': {k: True for k in NOTIFICATION_KINDS},
                     'team': {'name': None}, 'calendar': {'default_view': 'week', 'show_homework': True},
-                    'privacy': {'export_names': False}, 'tours': {}}
+                    'privacy': {'export_names': False, 'private_mode': True}, 'tours': {}}
 ROLES = ('Head coach', 'Offensive coordinator', 'Defensive coordinator', 'Special teams coordinator', 'Position coach', 'Graduate assistant', 'Analyst', 'Other')
 CALENDAR_VIEWS = ('day', 'week', 'month')
 TOURS = ('welcome', 'film', 'playboard')
@@ -348,9 +349,10 @@ class Notebook:
             changes['calendar'] = {**current, **{k: cal[k] for k in ('default_view', 'show_homework') if k in cal}}
         if 'privacy' in raw:
             privacy = raw['privacy']
-            if not isinstance(privacy, dict) or not isinstance(privacy.get('export_names'), bool):
-                raise ValueError('Choose whether exports show player names.')
-            changes['privacy'] = {'export_names': privacy['export_names']}
+            current = self.settings()['privacy']
+            if not isinstance(privacy, dict) or any(not isinstance(privacy.get(k, current[k]), bool) for k in ('export_names', 'private_mode')):
+                raise ValueError('Privacy choices are on or off.')
+            changes['privacy'] = {k: privacy.get(k, current[k]) for k in ('export_names', 'private_mode')}
         if 'tour' in raw:
             tour = raw['tour']
             if not isinstance(tour, dict) or tour.get('id') not in TOURS or tour.get('state') not in (*TOUR_STATES, None):
@@ -403,8 +405,9 @@ class Notebook:
         if not row:
             raise KeyError('Note not found.')
         note = dict(row)
-        note['summary'] = json.loads(note.pop('summary_json')) if note.get('summary_json') else None
-        note['segments'] = json.loads(note.pop('segments_json')) if note.get('segments_json') else []
+        note['title'], note['body'] = unseal(note['title']), unseal(note['body'])  # stored encrypted
+        note['summary'] = json.loads(unseal(note.pop('summary_json'))) if note.get('summary_json') else None
+        note['segments'] = json.loads(unseal(note.pop('segments_json'))) if note.get('segments_json') else []
         if full:
             note['attachments'] = [dict(a) for a in db.execute('SELECT id, kind, created_at FROM note_attachments WHERE note_id = ? ORDER BY id', (note_id,))]
             note['strokes'] = [{'seq': s['seq'], 'color': s['color'], 'points': json.loads(s['points_json'])}
@@ -587,10 +590,10 @@ class Notebook:
         if source not in VERSION_SOURCES:
             raise ValueError('Unknown version source.')
         last = db.execute('SELECT body FROM note_versions WHERE note_id = ? ORDER BY id DESC LIMIT 1', (note_id,)).fetchone()
-        if last and last['body'] == body and source == 'typing':
+        if last and unseal(last['body']) == unseal(body) and source == 'typing':
             return None
         cursor = db.execute('INSERT INTO note_versions (note_id, body, created_at, source) VALUES (?, ?, ?, ?)',
-                            (note_id, body, created_at or now_iso(), source))
+                            (note_id, seal(body), created_at or now_iso(), source))
         self._prune_versions(db, note_id)
         return cursor.lastrowid
 
@@ -657,10 +660,10 @@ class Notebook:
         stamp = now_iso()
         with self.connect() as db:
             cursor = db.execute('INSERT INTO notes (notebook, title, body, input_method, meeting_id, note_date, created_at, updated_at, player_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                                (note['notebook'], note['title'], note['body'], note['input_method'], note.get('meeting_id'), note['note_date'], stamp, stamp, note.get('player_id')))
+                                (note['notebook'], seal(note['title']), seal(note['body']), note['input_method'], note.get('meeting_id'), note['note_date'], stamp, stamp, note.get('player_id')))
             note_id = cursor.lastrowid
             if note.get('segments_json'):
-                db.execute('UPDATE notes SET segments_json = ? WHERE id = ?', (note['segments_json'], note_id))
+                db.execute('UPDATE notes SET segments_json = ? WHERE id = ?', (seal(note['segments_json']), note_id))
             if note.get('folder_id'):
                 db.execute('UPDATE notes SET folder_id = ? WHERE id = ?', (note['folder_id'], note_id))
             self._store_extras(db, note_id, raw)
@@ -673,7 +676,8 @@ class Notebook:
             before = self._note(db, note_id, full=False)
             if changes:
                 columns = ', '.join(f'{k} = ?' for k in changes)
-                db.execute(f'UPDATE notes SET {columns}, updated_at = ? WHERE id = ?', (*changes.values(), now_iso(), note_id))
+                stored = [seal(v) if k in ('title', 'body', 'segments_json') else v for k, v in changes.items()]
+                db.execute(f'UPDATE notes SET {columns}, updated_at = ? WHERE id = ?', (*stored, now_iso(), note_id))
             self._store_extras(db, note_id, raw)
             if 'body' in changes and changes['body'] != before['body'] or raw.get('save_version'):
                 self._add_version(db, note_id, changes.get('body', before['body']), 'save')
@@ -698,7 +702,7 @@ class Notebook:
     def versions(self, note_id):
         with self.connect() as db:
             self._note(db, note_id, full=False)
-            return [dict(r) for r in db.execute('SELECT id, body, created_at, source FROM note_versions WHERE note_id = ? ORDER BY id', (note_id,))]
+            return [{**dict(r), 'body': unseal(r['body'])} for r in db.execute('SELECT id, body, created_at, source FROM note_versions WHERE note_id = ? ORDER BY id', (note_id,))]
 
     def add_version(self, note_id, raw):
         if not isinstance(raw, dict) or not isinstance(raw.get('body'), str) or len(raw['body']) > 20000:
@@ -720,7 +724,7 @@ class Notebook:
     def set_summary(self, note_id, summary):
         with self.connect() as db:
             self._note(db, note_id, full=False)
-            db.execute('UPDATE notes SET summary_json = ? WHERE id = ?', (json.dumps(summary), note_id))
+            db.execute('UPDATE notes SET summary_json = ? WHERE id = ?', (seal(json.dumps(summary)), note_id))
 
     # ---------- events ----------
     def list_events(self):

@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime, timezone
 
 from .core import PLAYERS, valid_date, text
+from .security import dump, load
 
 COLORS = {'#ff7a32', '#f5d56a', '#70d6e8', '#f4f3e8', '#cf9aff', '#ed7785'}
 KINDS = {'route', 'pass', 'motion', 'block', 'zone', 'freehand', 'text'}
@@ -101,7 +102,7 @@ def validate_board(raw):
 
 def list_boards(store):
     with store.connect() as db:
-        boards = [json.loads(row[0]) for row in db.execute('SELECT body FROM strategy_boards')]
+        boards = [load(row[0]) for row in db.execute('SELECT body FROM strategy_boards')]
     return [{k:b[k] for k in ('id','title','date','mode','opponent','updated_at','revision')} for b in sorted(boards,key=lambda b:b['updated_at'],reverse=True)]
 
 
@@ -110,7 +111,7 @@ def get_board(store, board_id):
         row = db.execute('SELECT body FROM strategy_boards WHERE id=?',(board_id,)).fetchone()
     if row is None:
         raise KeyError(board_id)
-    return json.loads(row[0])
+    return load(row[0])
 
 
 def save_board(store, raw, board_id=None):
@@ -127,7 +128,7 @@ def save_board(store, raw, board_id=None):
             revision = old[0] + 1
         board.update(id=board_id or str(uuid.uuid4()),revision=revision,updated_at=datetime.now(timezone.utc).isoformat())
         if board_id:
-            db.execute('UPDATE strategy_boards SET body=?, revision=? WHERE id=?',(json.dumps(board),revision,board_id))
+            db.execute('UPDATE strategy_boards SET body=?, revision=? WHERE id=?',(dump(board),revision,board_id))
         else:
-            db.execute('INSERT INTO strategy_boards (id,body,revision) VALUES (?,?,?)',(board['id'],json.dumps(board),revision))
+            db.execute('INSERT INTO strategy_boards (id,body,revision) VALUES (?,?,?)',(board['id'],dump(board),revision))
     return board

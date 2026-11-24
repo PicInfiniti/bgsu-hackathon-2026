@@ -9,6 +9,7 @@ from datetime import date
 
 from . import core
 from .core import DEMO
+from .security import seal, unseal
 from .notebook import now_iso, parse_data_url
 
 GROUPS = ('QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'DB', 'ST')
@@ -57,7 +58,7 @@ class Roster:
 
     def rows(self):
         with self.connect() as db:
-            return {r['id']: dict(r) for r in db.execute('SELECT * FROM players')}
+            return {r['id']: {k: (unseal(v) if k in ('first_name', 'last_name', 'nickname', 'photo') else v) for k, v in dict(r).items()} for r in db.execute('SELECT * FROM players')}
 
     def apply(self):
         """Rebuild the shared roster list in place (every module holds this same list)."""
@@ -188,7 +189,7 @@ class Roster:
         cols = list(fields)
         db.execute(f"INSERT INTO players (id, {', '.join(cols)}, created_at, updated_at) VALUES ({', '.join('?' * (len(cols) + 3))}) "
                    f"ON CONFLICT(id) DO UPDATE SET {', '.join(f'{c}=excluded.{c}' for c in cols)}, updated_at=excluded.updated_at",
-                   (pid, *fields.values(), stamp, stamp))
+                   (pid, *[seal(v) if k in ('first_name', 'last_name', 'nickname', 'photo') else v for k, v in fields.items()], stamp, stamp))
 
     def next_season(self, pid):
         """Roll a player over to the next season. Same player id, so every old note stays linked."""
