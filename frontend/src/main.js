@@ -3,6 +3,8 @@ import './workspace.scss';
 import './coach.scss';
 import './film.scss';
 import './profile.scss';
+import './strategy.scss';
+import { initializeStrategy } from './strategy.js';
 import demo from '../../data/demo.json';
 import { workspaceMode } from './access.js';
 import { loadSharedNotebook } from './shared-notebook.js';
@@ -83,6 +85,7 @@ document.querySelector('#app').innerHTML = `
       <button data-view="schedule">${icon('calendar')} Schedule</button>
       <button data-view="meetings">${icon('note')} Coach's notebook</button>
       <button data-view="film"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M3 15h18M7 5v4M12 5v4M17 5v4M7 15v4M12 15v4M17 15v4"/></svg> Film room</button>
+      <button data-view="strategy">${icon('football')} Strategy</button>
       <button data-view="players">${icon('people')} Players</button>
       <button data-view="tasks">${icon('check')} Homework <b id="nav-count" title="Late homework"></b></button>
     </nav>
@@ -157,6 +160,7 @@ document.querySelector('#app').innerHTML = `
         <div class="action-table-wrap"><table class="action-table"><thead><tr><th scope="col">Homework / source</th><th scope="col">Player</th><th scope="col">Category</th><th scope="col">Deadline</th><th scope="col">Status</th><th scope="col">Update</th></tr></thead><tbody id="task-list"></tbody></table></div></div>
         <label class="sensitive-toggle"><input id="show-sensitive-actions" type="checkbox"> Show sensitive homework</label><p id="task-hidden-note" class="sensitive-notice" hidden></p>
       </section>
+      <section id="strategy" class="view" hidden></section>
       <section id="settings" class="view" hidden><div id="settings-root"></div></section>
       <section id="help" class="view" hidden><div id="help-root"></div></section>
       <section id="assistant" class="view" hidden>
@@ -393,9 +397,10 @@ function renderActionBoard(actions = items().filter(i => i.kind === 'action')) {
   $('#task-list').innerHTML = rows;
   $('#task-list').querySelectorAll('[data-action-key]').forEach(row => { if (expanded.has(row.dataset.actionKey)) row.querySelector('details').open = true; });
 }
-const PAGE_TITLES = {desk:'Home', schedule:'Schedule', meetings:"Coach's notebook", film:'Film room', players:'Players', tasks:'Homework', assistant:'Ask Aivana about a player', settings:'Settings', help:'Help & Q&A'};
+const PAGE_TITLES = {desk:'Home', schedule:'Schedule', meetings:"Coach's notebook", film:'Film room', players:'Players', tasks:'Homework', assistant:'Ask Aivana about a player', strategy:'Strategy', settings:'Settings', help:'Help & Q&A'};
 function switchView(next) {
   view = next;
+  if (next === 'strategy') strategyRoom?.show();
   $('#page-title').textContent = PAGE_TITLES[next] || 'Home';
   $('#message').hidden = true; // a validation message belongs to the page it came from
   document.title = `${PAGE_TITLES[next] || 'Home'} | Falcon Follow-up`;
@@ -789,6 +794,9 @@ function openReviewDraft({meeting, items: drafted}) {
   renderReview(); switchView('meetings'); window.scrollTo({top: 0});
   notify('Homework from your film note is ready to check. Nothing is saved until you approve it.');
 }
+// Strategy board (from the team's main branch). Its library list is a GET without a body.
+const strategyApi = (path, body, method) => api(path, body, method || (body === undefined ? 'GET' : 'POST'));
+var strategyRoom = initializeStrategy($('#strategy'), {players: demo.players, api: strategyApi, notify, today});
 const filmRoom = createFilmRoom($('#film-root'), {api, notify, players: demo.players, getMode: () => mode, openReviewDraft, openPlayer: (id) => openPlayerTimeline(id), onChanged: () => refreshHomeData()});
 const bell = createBell($('#bell'), {api, notify, openLink, getSettings: () => settings, saveSettings});
 $('#open-ask').addEventListener('click', () => askPanel.toggle());

@@ -15,6 +15,7 @@ from .grouping import annotate_shared_records
 from .notebook_routes import create_notebook, register
 from .film import FilmRoom
 from . import film_routes
+from . import strategy
 from . import roster as roster_mod
 
 load_environment()
@@ -152,6 +153,39 @@ def complete(meeting_id: str, item_id: str, body: dict):
         return store.complete(meeting_id, item_id, body.get('completed'))
     except KeyError:
         raise HTTPException(404, 'Action item not found.') from None
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+
+
+@app.get('/api/strategy-boards')
+def strategy_list():
+    return strategy.list_boards(store)
+
+
+@app.get('/api/strategy-boards/{board_id}')
+def strategy_get(board_id: str):
+    try:
+        return strategy.get_board(store, board_id)
+    except KeyError:
+        raise HTTPException(404, 'Strategy board not found.') from None
+
+
+@app.post('/api/strategy-boards', status_code=201)
+def strategy_create(body: dict):
+    try:
+        return strategy.save_board(store, body)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+
+
+@app.put('/api/strategy-boards/{board_id}')
+def strategy_update(board_id: str, body: dict):
+    try:
+        return strategy.save_board(store, body, board_id)
+    except KeyError:
+        raise HTTPException(404, 'Strategy board not found.') from None
+    except strategy.StrategyConflict as error:
+        raise HTTPException(409, str(error)) from None
     except ValueError as error:
         raise HTTPException(422, str(error)) from None
 
