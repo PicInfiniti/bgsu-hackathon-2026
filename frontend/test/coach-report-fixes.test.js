@@ -65,3 +65,14 @@ test('quick note suggests the page context; profile initials; Hudl share links',
   assert.equal(linkInfo('https://hudl.app.link/xyz').kind, 'hudl');
   assert.equal(linkInfo('https://hudl.com.evil.io/v').ok, false);
 });
+
+test('Ask shows up to 3 discussion questions, the coverage line, and sends only chosen scope/filters', async () => {
+  const { coverageLine, scopeContext } = await import('../src/ask-panel.js');
+  const html = answerSections({ sections: { recommendations: [], facts: [], missing: [], questions: ['What helped <i>?', 'B?', 'C?', 'D?'] }, coverage: { used: 2, matched: 5, players_covered: 1, players_in_scope: 3 } });
+  assert.ok(html.includes('Questions to ask next time') && html.includes('&lt;i&gt;') && !html.includes('D?'));
+  assert.ok(html.includes('Used 2 of 5 matching records · 1 of 3 players covered') && html.includes('does not mean there is no history'));
+  assert.equal(coverageLine({ used: 0, matched: 0 }), '');
+  assert.deepEqual(scopeContext({ kind: '', player_ids: [] }, { from: '', to: '', kinds: [] }), {});
+  assert.deepEqual(scopeContext({ kind: 'team', player_ids: ['p01'] }, { from: '2026-11-01', to: '', kinds: ['praise'] }), { scope: { kind: 'team' }, filters: { from: '2026-11-01', kinds: ['praise'] } });
+  assert.deepEqual(scopeContext({ kind: 'group', player_ids: [] }, {}), {});
+});

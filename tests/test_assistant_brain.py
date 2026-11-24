@@ -32,6 +32,25 @@ class BrainUnitTests(unittest.TestCase):
         self.assertEqual(resolve_players('What about his homework?', {}, players)[2], 'unknown')
         self.assertEqual(resolve_players('What about #99?', {}, players)[0], [])  # no such jersey: no guess
 
+    def test_scope_filters_coverage_and_questions(self):
+        from backend.assistant_brain import code_questions, coverage, live_questions, narrow
+        players = DEMO['players']
+        team = resolve_players('What should I do next?', {'scope': {'kind': 'team'}, 'player_id': P['Casey']}, players)
+        self.assertEqual(team[:3], ([], None, 'scope'))
+        group = resolve_players('What should I do next?', {'scope': {'kind': 'group', 'player_ids': [P['Casey'], P['Jordan'], 'nobody']}}, players)
+        self.assertEqual(group[0], [P['Casey'], P['Jordan']])  # unknown ids are dropped
+        self.assertEqual(resolve_players('What about Avery?', {'scope': {'kind': 'team'}}, players)[0], [P['Avery']])  # a named player wins
+        recs = [{'source_id': 'S1', 'date': '2026-11-01', 'kind': 'action', 'text': 'Watch film', 'due_date': '2026-11-02', 'completed': False, 'player_ids': [P['Casey']]},
+                {'source_id': 'S2', 'date': '2026-11-15', 'kind': 'praise', 'text': 'Great footwork', 'player_ids': [P['Jordan']]},
+                {'source_id': 'S3', 'date': '2026-11-20', 'kind': 'improvement', 'text': 'Faster release', 'player_ids': [P['Casey']]}]
+        self.assertEqual([r['source_id'] for r in narrow(recs, {'from': '2026-11-10'})], ['S2', 'S3'])
+        self.assertEqual([r['source_id'] for r in narrow(recs, {'kinds': ['praise']})], ['S2'])
+        self.assertEqual(narrow(recs, None), recs)
+        self.assertEqual(coverage(recs, ['S1'], [P['Casey'], P['Jordan']], players), {'used': 1, 'matched': 3, 'players_covered': 1, 'players_in_scope': 2})
+        qs = code_questions(recs, '2026-11-21')
+        self.assertTrue(1 <= len(qs) <= 3 and all(q.endswith('?') for q in qs))
+        self.assertEqual(live_questions({'discussion_questions': ['What helped?', 'He is lazy.', 'A?', 'B?', 'C?']}), ['What helped?', 'A?', 'B?'])
+
     def test_unapproved_and_sensitive_records_never_count_and_duplicates_merge(self):
         base = {'id': 'm1', 'title': 'Room', 'date': '2026-11-20', 'approved': True}
         item = lambda i, pid, text, **kw: {'id': i, 'player_id': pid, 'kind': 'improvement', 'text': text, **kw}  # noqa: E731

@@ -775,6 +775,7 @@ askPanel = createAskPanel({
     throw Error('Unknown change.');
   },
   playerName: (id) => player(id)?.name,
+  players: () => demo.players,
   runButton: (b) => { if (b.action === 'plan_one_on_one') { const p = player(b.player_id); const d = new Date(); d.setDate(d.getDate() + 1); showSchedule(d.toLocaleDateString('en-CA'), 'week'); schedule.openAdd({type: 'meeting', title: `1-on-1: ${p.name}`, start_at: `${d.toLocaleDateString('en-CA')}T14:00`, duration_min: 30, audience: `player:${p.id}`}); return; } if (b.action === 'find_homework') api(`/notes/${b.note_id}`, undefined, 'GET').then(note => openFindHomework(note)).catch(e => notify(e.message, true)); },
 });
 function showAlreadySent(meeting) {

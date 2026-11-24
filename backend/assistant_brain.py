@@ -49,6 +49,14 @@ def resolve_players(message, context, players):
         return [], f"I can help with that. Are you asking about {names}?", 'ambiguous'
     if named:
         return [p['id'] for p in named], None, 'named'
+    scope = (context or {}).get('scope') or {}
+    if scope.get('kind') == 'team':
+        return [], None, 'scope'
+    if scope.get('kind') in ('player', 'group') and scope.get('player_ids'):
+        known = {p['id'] for p in players}
+        ids = [i for i in scope['player_ids'] if i in known]
+        if ids:
+            return ids, None, 'scope'
     current = (context or {}).get('player_id')
     if current and (PRONOUN.search(message) or not TEAM_WORDS.search(message)):
         return [current], None, 'context'
@@ -197,6 +205,37 @@ def code_recommendations(records, players, player_ids, today, game=None, last_on
     return unique[:5], facts[:5], list(dict.fromkeys(missing))[:4]
 
 
+def narrow(records, filters):
+    """'Narrow the records': a date range and record kinds, chosen by the coach."""
+    if not isinstance(filters, dict):
+        return records
+    start, end, kinds = filters.get('from') or '', filters.get('to') or '', filters.get('kinds') or []
+    return [r for r in records if (not start or r['date'] >= start) and (not end or r['date'] <= end) and (not kinds or r['kind'] in kinds)]
+
+
+def coverage(records, used_ids, player_ids, players):
+    """How much of the matching history was used. Absence from an answer does not mean there is no history."""
+    used = [r for r in records if r['source_id'] in set(used_ids)]
+    pool = set(player_ids) if player_ids else {p['id'] for p in players if p.get('active', True)}
+    covered = {pid for r in used for pid in r.get('player_ids') or [] if pid in pool}
+    return {'used': len(used), 'matched': len(records), 'players_covered': len(covered), 'players_in_scope': len(pool)}
+
+
+def code_questions(records, today):
+    """Up to 3 discussion questions for the next meeting, built from the records (never new facts)."""
+    out = []
+    for r in records:
+        if len(out) == 3:
+            break
+        if r['kind'] == 'action' and status_of(r, today) in ('late', 'open'):
+            out.append(f"How is \"{r['text']}\" going, and what would help you finish it?")
+        elif r['kind'] == 'improvement':
+            out.append(f"What makes \"{r['text']}\" hard right now?")
+        elif r['kind'] == 'praise':
+            out.append(f"What helped with \"{r['text']}\", and how can you keep it up?")
+    return list(dict.fromkeys(out))[:3]
+
+
 def cited_sources(records, ids):
     known = {r['source_id']: r for r in records}
     out = []
@@ -224,3 +263,9 @@ def check_live(payload, records):
             facts.append({'text': f['text'].strip()[:400], 'source_ids': ids})
     missing = [str(m)[:300] for m in payload.get('missing_information') or [] if isinstance(m, str)][:4]
     return recs[:5], facts[:5], missing
+
+
+def live_questions(payload):
+    """Discussion questions from Aivana: questions only (they must end with '?'), at most 3."""
+    qs = payload.get('discussion_questions') if isinstance(payload, dict) else None
+    return [q.strip()[:300] for q in qs or [] if isinstance(q, str) and q.strip().endswith('?')][:3]

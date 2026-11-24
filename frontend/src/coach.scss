@@ -198,6 +198,9 @@ body.ask-open .workspace-app .shell { margin-right: 380px; }
   .bubble section { margin-top: 8px; h4 { margin: 0 0 4px; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: #4f2c1d; small { text-transform: none; letter-spacing: 0; font-weight: 500; color: #796f62; } } ol, ul { margin: 0; padding-left: 18px; } li { margin-bottom: 6px; font-size: .84rem; line-height: 1.45; } .why { display: block; color: #796f62; font-size: .76rem; } }
   .ans-recs { background: #f3faf5; border-radius: 8px; padding: 6px 8px; }
   .ans-missing { background: #fff8e6; border-radius: 8px; padding: 6px 8px; }
+  .ans-questions { background: #f1f4fb; border-radius: 8px; padding: 6px 8px; }
+  .ans-coverage { margin: 6px 0 0; font-size: .74rem; }
+  .ask-scope { margin: 6px 16px 0; font-size: .8rem; summary { cursor: pointer; color: #4f2c1d; font-weight: 700; } label { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; } select, input[type=date] { font: inherit; } .ask-filters { border: 1px solid #e6ddd0; border-radius: 8px; margin: 6px 0 0; padding: 4px 8px 8px; display: flex; flex-wrap: wrap; gap: 6px; legend { font-weight: 700; } .kind-row { display: flex; flex-wrap: wrap; gap: 4px 10px; width: 100%; } label.check { flex-direction: row; align-items: center; gap: 4px; margin: 0; } } }
   .src-chip { display: inline-block; font-size: .68rem; font-weight: 800; color: #2c6fbf; background: #e5eefa; border-radius: 4px; padding: 0 4px; text-decoration: none; }
   .sources { margin-top: 8px; font-size: .8rem; summary { cursor: pointer; color: #4f2c1d; font-weight: 700; } }
 }

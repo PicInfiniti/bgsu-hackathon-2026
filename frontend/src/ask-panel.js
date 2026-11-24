@@ -44,6 +44,26 @@ export function createSender(sendFn) {
   };
 }
 
+/** "Used N of M matching records": absence from an answer is not absence of history. */
+export function coverageLine(c) {
+  if (!c || !c.matched) return '';
+  const players = c.players_in_scope > 1 ? ` · ${c.players_covered} of ${c.players_in_scope} players covered` : '';
+  return `Used ${c.used} of ${c.matched} matching record${c.matched === 1 ? '' : 's'}${players}. A player or topic missing here does not mean there is no history.`;
+}
+
+/** What the coach chose in "Ask about" and "Narrow the records", as sent to the server. */
+export function scopeContext(scope, filters) {
+  const out = {};
+  if (scope?.kind === 'team') out.scope = { kind: 'team' };
+  else if ((scope?.kind === 'player' || scope?.kind === 'group') && scope.player_ids?.length) out.scope = { kind: scope.kind, player_ids: scope.player_ids.slice(0, 30) };
+  const f = {};
+  if (filters?.from) f.from = filters.from;
+  if (filters?.to) f.to = filters.to;
+  if (filters?.kinds?.length) f.kinds = filters.kinds;
+  if (Object.keys(f).length) out.filters = f;
+  return out;
+}
+
 export function answerSections(result) {
   const cite = (ids) => (ids || []).map(id => `<a href="#" class="src-chip" data-src="${esc(id)}">${esc(id)}</a>`).join(' ');
   const s = result.sections;
@@ -51,7 +71,10 @@ export function answerSections(result) {
   let html = '';
   if (s.recommendations?.length) html += `<section class="ans-recs"><h4>Recommended next steps <small>suggestions</small></h4><ol>${s.recommendations.map(r => `<li><strong>${esc(r.action)}</strong>${r.why ? `<small class="why">Why: ${esc(r.why)}</small>` : ''}${r.source_ids?.length ? `<span class="src-line">${cite(r.source_ids)}</span>` : ''}</li>`).join('')}</ol></section>`;
   if (s.facts?.length) html += `<section class="ans-facts"><h4>${s.recommendations?.length ? 'What the records say' : 'Supporting records'} <small>known facts</small></h4><ul>${s.facts.map(f => `<li>${esc(f.text)} <span class="src-line">${cite(f.source_ids)}</span></li>`).join('')}</ul></section>`;
+  if (s.questions?.length) html += `<section class="ans-questions"><h4>Questions to ask next time <small>up to 3</small></h4><ul>${s.questions.slice(0, 3).map(q => `<li>${esc(q)}</li>`).join('')}</ul></section>`;
   if (s.missing?.length) html += `<section class="ans-missing"><h4>Check before you act <small>missing information</small></h4><ul>${s.missing.map(m => `<li>${esc(m)}</li>`).join('')}</ul></section>`;
+  const cov = coverageLine(result.coverage);
+  if (cov) html += `<p class="ans-coverage muted">${esc(cov)}</p>`;
   return html;
 }
 
@@ -59,10 +82,18 @@ export function createAskPanel(ctx) {
   const { api, notify, getMode, getContext, openLink, runConfirm, runButton } = ctx;
   const voice = voiceButtonState(window);
   let turns = [], stopVoice = null, voiceOn = false, convo = { player_id: null, player_name: null, skill: null, film_id: null };
+  let scope = { kind: '', player_ids: [] }, filters = { from: '', to: '', kinds: [] };
   const panel = document.createElement('aside');
   panel.className = 'ask-panel'; panel.hidden = true; panel.setAttribute('aria-label', 'Ask Aivana');
   panel.innerHTML = `<div class="ask-head"><h2>✦ Aivana</h2><span class="ask-mode" data-ask-mode></span><button type="button" class="text-button" data-new-chat>New chat</button><button type="button" class="icon-button" data-close-ask aria-label="Close Ask Aivana">✕</button></div>
     <div class="ask-context" data-ask-context hidden></div>
+    <details class="ask-scope" data-ask-scope><summary>Ask about: <span data-scope-label>Automatic</span></summary>
+      <label>Ask about<select data-scope-kind><option value="">Automatic (from my question)</option><option value="team">Whole team</option><option value="player">One player</option><option value="group">A group of players</option></select></label>
+      <label data-scope-players hidden>Players<select multiple size="5" data-scope-ids></select></label>
+      <fieldset class="ask-filters"><legend>Narrow the records</legend>
+        <label>From<input type="date" data-filter-from></label><label>To<input type="date" data-filter-to></label>
+        <div class="kind-row">${[['action', 'Homework'], ['improvement', 'To improve'], ['praise', 'Praise'], ['observation', 'Observation'], ['skill_check', 'Skill check']].map(([k, l]) => `<label class="check"><input type="checkbox" value="${k}" data-filter-kind> ${l}</label>`).join('')}</div>
+        <button type="button" class="text-button" data-scope-reset>Clear choices</button></fieldset></details>
     <div class="ask-messages" data-messages aria-live="polite"></div>
     <div class="ask-chips" data-chips></div>
     <form class="ask-form" data-ask-form><label class="sr-only" for="ask-input">Ask Aivana</label><textarea id="ask-input" rows="2" maxlength="800" placeholder="Ask about your notes, players, homework or what to do next…"></textarea>
@@ -99,7 +130,7 @@ export function createAskPanel(ctx) {
   async function request(message) {
     const context = getContext();
     const page = context.page === 'player' && !convo.player_id ? { ...convo, player_id: context.selected_id } : convo;
-    return api('/assistant/message', { message, page: context.page, selected_id: context.selected_id, context: page, history: trimHistory(turns), mode: getMode() });
+    return api('/assistant/message', { message, page: context.page, selected_id: context.selected_id, context: { ...page, ...scopeContext(scope, filters) }, history: trimHistory(turns), mode: getMode() });
   }
   const send = createSender(request);
 
@@ -177,6 +208,26 @@ export function createAskPanel(ctx) {
       } catch (error) { voiceOn = false; notify(error.message || VOICE_FAILED, true); }
     }
   });
+  function readScope() {
+    const kind = $('[data-scope-kind]').value;
+    const ids = [...$('[data-scope-ids]').selectedOptions].map(o => o.value);
+    scope = { kind, player_ids: kind === 'player' ? ids.slice(0, 1) : ids };
+    filters = { from: $('[data-filter-from]').value, to: $('[data-filter-to]').value, kinds: [...panel.querySelectorAll('[data-filter-kind]:checked')].map(i => i.value) };
+    $('[data-scope-players]').hidden = !(kind === 'player' || kind === 'group');
+    $('[data-scope-ids]').multiple = kind === 'group';
+    const names = scope.player_ids.map(id => ctx.playerName?.(id) || id);
+    const who = kind === 'team' ? 'Whole team' : (kind === 'player' || kind === 'group') && names.length ? names.join(', ') : kind ? 'choose players' : 'Automatic';
+    const narrowed = filters.from || filters.to || filters.kinds.length ? ' · narrowed' : '';
+    $('[data-scope-label]').textContent = who + narrowed;
+  }
+  function fillPlayers() {
+    const list = ctx.players?.() || [];
+    const sel = $('[data-scope-ids]');
+    sel.innerHTML = list.map(p => `<option value="${esc(p.id)}" ${scope.player_ids.includes(p.id) ? 'selected' : ''}>${esc(p.name)}${p.number != null ? ` #${esc(p.number)}` : ''}</option>`).join('');
+  }
+  panel.querySelector('[data-ask-scope]').addEventListener('change', readScope);
+  panel.querySelector('[data-ask-scope]').addEventListener('toggle', e => { if (e.target.open) fillPlayers(); });
+  $('[data-scope-reset]').addEventListener('click', () => { panel.querySelector('[data-ask-scope]').querySelectorAll('input[type=date]').forEach(i => { i.value = ''; }); panel.querySelectorAll('[data-filter-kind]').forEach(i => { i.checked = false; }); $('[data-scope-kind]').value = ''; [...$('[data-scope-ids]').options].forEach(o => { o.selected = false; }); readScope(); });
   $('[data-ask-form]').addEventListener('submit', e => { e.preventDefault(); submit(); });
   input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden && !document.querySelector('.date-picker')) close(); });
