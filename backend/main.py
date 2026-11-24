@@ -177,6 +177,22 @@ def complete(meeting_id: str, item_id: str, body: dict):
         raise HTTPException(422, str(error)) from None
 
 
+@app.post('/api/voice/separate')
+def voice_separate(body: dict):
+    """ICA voice separation of a multi-microphone WAV, on this computer only (never sent to Aivana)."""
+    import base64
+    import binascii
+    from . import voice_separation
+    try:
+        data = base64.b64decode((body or {}).get('wav_base64') or '', validate=True)
+        speakers = (body or {}).get('speakers')
+        if not isinstance(speakers, int) or isinstance(speakers, bool):
+            raise ValueError('Choose how many people are speaking.')
+        return voice_separation.separate_wav(data, speakers)
+    except (ValueError, binascii.Error) as error:
+        raise HTTPException(422, str(error) if isinstance(error, ValueError) and not isinstance(error, binascii.Error) else 'Upload a WAV recording.') from None
+
+
 @app.get('/api/strategy-boards')
 def strategy_list():
     return strategy.list_boards(store)
