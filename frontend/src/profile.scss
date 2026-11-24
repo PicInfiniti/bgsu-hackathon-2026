@@ -117,3 +117,11 @@ $green: #2f8a4c;
 .workspace-app .ica-box { margin-top: 12px; border: 1px solid #e3d8c9; border-radius: 12px; padding: 10px 14px; background: #fff;
   summary { cursor: pointer; font-weight: 700; color: #4f2c1d; }
   .ica-tracks { padding-left: 18px; display: flex; flex-direction: column; gap: 10px; li { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } audio { height: 34px; } } }
+
+// Preparation targets (from main): what to prepare for, the focus, and the source conversations.
+.prep-target-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, .5fr); gap: 10px 12px; margin-bottom: 10px; label { min-width: 0; font-size: .75rem; } select, input { display: block; width: 100%; min-width: 0; margin: 4px 0 0; font-size: .82rem; min-height: 34px; padding: 6px 9px; } label:last-child { grid-column: 1 / -1; } }
+.prep-source-picker { margin: 6px 0 8px; border: 1px solid #dfcbae; border-radius: 7px; padding: 8px 10px; > summary { cursor: pointer; font-size: .78rem; color: #805a37; > span { margin-left: 6px; font-size: .7rem; color: #9e805f; } } }
+.prep-source-actions { display: flex; gap: 10px; margin: 6px 0; }
+.prep-source-list { max-height: 220px; overflow-y: auto; label { display: flex; align-items: start; gap: 8px; padding: 7px 0; border-top: 1px solid #e9dac4; input { width: 15px; height: 15px; margin-top: 2px; accent-color: #c56b2c; flex-shrink: 0; } strong { display: block; font-size: .78rem; font-weight: 600; } small { display: block; font-size: .7rem; color: #a18465; margin-top: 2px; } } }
+.prep-context-note { font-size: .74rem; margin: 4px 0 8px; }
+@media (max-width: 680px) { .prep-target-controls { grid-template-columns: 1fr; label:last-child { grid-column: 1; } } }

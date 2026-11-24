@@ -109,6 +109,8 @@ class ApiTests(unittest.TestCase):
             private=copy.deepcopy(items[0]); private.update(id='private',kind='observation',topic='Health & Injury Follow-up',skill='Not Applicable',text='Appointment scheduled.',quote=private_note,due_date=None,deadline_text=None)
             main.store.save({**meeting,'title':'Health follow-up','note':private_note,'approved':True,'items':[private]})
             main.store.save({**meeting,'approved':True,'items':many})
+            from backend import security
+            security.set_private_mode(False)  # this checks what a live brief would receive
             try:
                 with TestClient(main.app) as client, patch.dict(os.environ,{'AIVANA_API_KEY':'test-placeholder'}):
                     with patch('backend.aivana.preparation_events',return_value=iter([('delta',{'text':'Brief'}),('done',{'finish_reason':'stop'})])) as prep:
@@ -120,6 +122,7 @@ class ApiTests(unittest.TestCase):
                         self.assertFalse(any('quote' in i for i in selected))
             finally:
                 main.store=old_store
+                security.set_private_mode(True)
 
     def test_review_save_and_complete(self):
         from fastapi.testclient import TestClient

@@ -11,6 +11,7 @@ import { loadSharedNotebook } from './shared-notebook.js';
 import { formatBrief } from './brief-format.js';
 import { summarizePlayers, filterPlayers } from './player-directory.js';
 import categories from '../../data/categories.json';
+import { preparationMeetings, preparationChoices, consumePreparation } from './preparation.js';
 import { appliesTo, reviewIssues, reviewPriority, highlightSource, giveToEveryone, canGiveToEveryone, visibleWarnings, alreadySentText } from './review-state.js';
 import { meetingTypeForAttendees } from './meeting-input.js';
 import { activityForDate } from './calendar-activity.js';
@@ -46,7 +47,7 @@ let showInactive = false, playerTab = 'overview', playerDev = null, playerGame =
 const escape = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone = (x) => structuredClone(x);
 let meetings = [];
-let mode = workspaceMode(window.location.search), view = 'desk', draft = [], origin = 'demo', selectedPlayer = 'p01', busy = false, connected = false, prepSource = null;
+let mode = workspaceMode(window.location.search), view = 'desk', draft = [], origin = 'demo', selectedPlayer = 'p01', busy = false, connected = false, prepSource = null, prepRevision = 0, prepPlayer = null, prepSelectedSources = null;
 let current = clone(demo.samples[0]);
 let playerDetailOpen = false, playerUnitFilter = 'all';
 let extractionId = null, extractionWarnings = [], highlightedDraft = 0;
@@ -139,7 +140,7 @@ document.querySelector('#app').innerHTML = `
           <div id="player-facts" class="pp-facts"></div>
           <div class="pp-tabs" role="tablist" aria-label="Player sections">${TABS.map(([k, l]) => `<button type="button" role="tab" data-pp-tab="${k}" aria-selected="${k === 'overview'}">${l}</button>`).join('')}</div>
           <div class="pp-panel" data-pp-panel="overview"><div class="pp-overview">
-            <section class="panel pp-card"><h3>Next meeting prep</h3><div id="pp-prep"></div><div class="prep-box"><button id="prep" class="secondary compact" type="button">Build preparation brief</button><div id="prep-text" class="prep-content" aria-live="polite"></div></div></section>
+            <section class="panel pp-card"><h3>Next meeting prep</h3><div id="pp-prep"></div><div class="prep-box" id="preparation-panel"><div class="prep-target-controls"><label>Prepare for<select id="prep-target"><option value="">Custom meeting or game</option></select></label><label>Target date<input id="prep-date" type="date"></label><label>Purpose<select id="prep-purpose"><option value="meeting">Meeting / check-in</option><option value="game-plan">Future game plan</option><option value="game-review">Past game review</option><option value="custom">Custom focus</option></select></label><label>Focus<input id="prep-goal" maxlength="800" placeholder="e.g. coverage feedback before Saturday"></label></div><details class="prep-source-picker"><summary>Source conversations <span id="prep-source-count"></span></summary><div class="prep-source-actions"><button type="button" class="text-button" id="prep-source-all">Select all</button><button type="button" class="text-button" id="prep-source-none">Clear selection</button></div><div id="prep-sources" class="prep-source-list"></div></details><p id="prep-context-note" class="muted prep-context-note">Only your chosen approved, non-sensitive records are used; up to 10 records per brief.</p><button id="prep" class="secondary compact" type="button">Build preparation brief</button><div id="prep-text" class="prep-content" aria-live="polite"></div></div></section>
             <section class="panel pp-card"><h3>Strengths &amp; work-ons</h3><div id="pp-strengths"></div></section>
             <section class="panel pp-card"><h3>Recent activity</h3><div id="pp-recent"></div><button class="text-button" type="button" data-pp-tab="timeline">Full timeline →</button></section>
           </div></div>
@@ -319,6 +320,7 @@ function renderPlayerPage() {
   $('#player-heading').innerHTML = headerMarkup(p, {status: statusChip(playerStatuses[p.id]), gamesPlayed: playerDev?.games_played});
   $('#player-facts').innerHTML = factsMarkup(facts);
   const parts = overviewParts({records, facts, game: playerGame});
+  renderPreparationOptions();
   $('#pp-prep').innerHTML = parts.prep; $('#pp-strengths').innerHTML = parts.strengths; $('#pp-recent').innerHTML = parts.recent;
   const assignments = playerRecords(meetings, p.id, $('#show-sensitive').checked).filter(i => i.kind === 'action');
   $('#pp-assignments').innerHTML = assignments.map(i => recordMarkup(i, i.meeting, $('#show-sensitive').checked)).join('') || '<div class="empty">No assignments yet. Find homework in a meeting note to add one.</div>';
@@ -408,7 +410,25 @@ function switchView(next) {
   document.querySelectorAll('.view').forEach(el => el.hidden = el.id !== view);
   document.querySelectorAll('[data-view]').forEach(el => { el.classList.toggle('active', el.dataset.view === view); if (el.dataset.view === view) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); });
 }
-function cancelPrep() { prepSource?.close(); prepSource = null; $('#prep').disabled = false; $('#prep-text').textContent = ''; }
+
+function cancelPrep() { prepRevision++; prepSource?.close(); prepSource = null; $('#prep').disabled = false; $('#prep-text').textContent = ''; }
+function renderPreparationOptions() {
+  if (prepPlayer !== selectedPlayer) {
+    prepPlayer = selectedPlayer; prepSelectedSources = null;
+    $('#prep-target').value = ''; $('#prep-date').value = ''; $('#prep-purpose').value = 'meeting'; $('#prep-goal').value = '';
+  }
+  const target = $('#prep-target').value;
+  $('#prep-target').innerHTML = '<option value="">Custom meeting or game</option>' + meetings.filter(m => m.approved === true && m.attendees.includes(selectedPlayer)).sort((a, b) => b.date.localeCompare(a.date)).map(m => `<option value="${escape(m.id)}">${escape(m.title)} · ${escape(m.date)}</option>`).join('');
+  $('#prep-target').value = target;
+  const sources = preparationMeetings(meetings, selectedPlayer);
+  if (prepSelectedSources !== null) prepSelectedSources = new Set([...prepSelectedSources].filter(id => sources.some(m => m.id === id)));
+  $('#prep-sources').innerHTML = preparationChoices(sources, prepSelectedSources);
+  const selected = sources.filter(m => prepSelectedSources === null || prepSelectedSources.has(m.id));
+  const count = selected.reduce((n, m) => n + m.items.length, 0);
+  $('#prep-source-count').textContent = `${selected.length} selected · ${count} records`;
+  $('#prep-context-note').textContent = `${Math.min(10, count)} of ${count} matching records will be used${count > 10 ? ' · limited to the 10 latest from your selected conversations' : ''}. Sensitive records and full notes are excluded.`;
+  $('#prep').disabled = !connected || !count || Boolean(prepSource);
+}
 
 function newMeeting() {
   if (busy) return;
@@ -557,19 +577,26 @@ $('#mode').addEventListener('change', e => {
   if (!connected) { initializeNotebook(); return; }
   showModeAlert(`${mode === 'demo' ? 'Demo' : 'Live'} extraction enabled. Saved records unchanged.`);
 });
-$('#prep').addEventListener('click', () => {
-  cancelPrep();
-  const records = items().filter(i => appliesTo(i,selectedPlayer) && !i.sensitive);
-  if (!records.length) { notify('No checked, non-sensitive notes for this player yet.',true); return; }
-  if (mode === 'demo') {
-    $('#prep-text').innerHTML = formatBrief(`## Preparation checklist\n\nDemo · Application-generated checklist, not Aivana output.\n\n${records.map(i => `- **${i.kind[0].toUpperCase()+i.kind.slice(1)}** · ${i.meeting.date}: ${i.text}${i.kind === 'action' ? ` (${i.completed ? 'complete' : 'open'}${i.due_date ? `; due ${i.due_date}`:''})`:''}`).join('\n')}\n\n### Suggested discussion\n\nAsk the player for an update on open actions.`);
-    return;
-  }
-  $('#prep').disabled = true; $('#prep-text').textContent = 'Connecting to Aivana…'; let content = '';
-  prepSource = new EventSource(`/api/players/${encodeURIComponent(selectedPlayer)}/prep`);
-  prepSource.addEventListener('delta', e => { try { content += JSON.parse(e.data).text || ''; $('#prep-text').innerHTML = formatBrief(content); } catch { notify('Unreadable preparation event.',true); prepSource?.close(); $('#prep').disabled = false; } });
-  prepSource.addEventListener('done', e => { const data = JSON.parse(e.data); prepSource?.close(); prepSource = null; $('#prep').disabled = false; if (data.finish_reason === 'length') notify('The brief was cut short. Treat this as an incomplete draft.',true); });
-  prepSource.addEventListener('error', e => { let message = 'Preparation stream failed. Check your backend, key, balance, and connection.'; try { message = JSON.parse(e.data).message || message; } catch {} notify(message,true); prepSource?.close(); prepSource = null; $('#prep').disabled = false; $('#prep-text').innerHTML = formatBrief(content || 'No brief was generated.'); });
+$('#prep-target').addEventListener('change', () => { cancelPrep(); const meeting = meetings.find(m => m.id === $('#prep-target').value); if (meeting) $('#prep-date').value = meeting.date; renderPreparationOptions(); });
+for (const id of ['prep-date', 'prep-purpose', 'prep-goal']) $(`#${id}`).addEventListener('input', () => { cancelPrep(); renderPreparationOptions(); });
+$('#prep-sources').addEventListener('change', () => { cancelPrep(); prepSelectedSources = new Set([...$('#prep-sources').querySelectorAll('[name="prep-source"]:checked')].map(el => el.value)); renderPreparationOptions(); });
+for (const [id, all] of [['prep-source-all', true], ['prep-source-none', false]]) $(`#${id}`).addEventListener('click', () => { cancelPrep(); prepSelectedSources = all ? null : new Set(); renderPreparationOptions(); });
+$('#prep').addEventListener('click', async () => {
+  const sourceIds = [...$('#prep-sources').querySelectorAll('[name="prep-source"]:checked')].map(el => el.value);
+  if (!sourceIds.length) { notify('Choose at least one source conversation.', true); return; }
+  const body = { mode, meeting_ids: sourceIds, target_meeting_id: $('#prep-target').value, purpose: $('#prep-purpose').value, target_date: $('#prep-date').value, goal: $('#prep-goal').value };
+  cancelPrep(); const revision = prepRevision, controller = new AbortController(); prepSource = { close: () => controller.abort() }; $('#prep').disabled = true;
+  $('#prep-text').textContent = mode === 'demo' ? 'Building your checklist…' : 'Connecting to Aivana…'; let content = '';
+  try {
+    const response = await fetch(`/api/players/${encodeURIComponent(selectedPlayer)}/prep`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: controller.signal });
+    const done = await consumePreparation(response, (event, data) => {
+      if (revision !== prepRevision) return;
+      if (event === 'context') $('#prep-context-note').textContent = `${data.record_count} of ${data.matched_count} matching records used${data.limited ? ' · partial history' : ''}. Sensitive records and full notes excluded.${data.mode === 'demo' && mode === 'live' ? ' Private mode is on, so this checklist was made by code.' : ''}`;
+      if (event === 'delta') { if (typeof data.text !== 'string') throw Error('Unreadable preparation text.'); content += data.text; $('#prep-text').innerHTML = formatBrief(content); }
+    });
+    if (revision === prepRevision && done.finish_reason === 'length') notify('The brief was cut short. Treat this as an incomplete draft.', true);
+  } catch (error) { if (revision !== prepRevision || error.name === 'AbortError') return; notify(error.message || 'Preparation failed. Check the backend and retry.', true); $('#prep-text').innerHTML = formatBrief(content || 'No brief was generated.'); }
+  finally { if (revision === prepRevision) { prepSource = null; renderPreparationOptions(); } }
 });
 function clearAssistant() {
   assistantRevision++; assistantResult = null;
