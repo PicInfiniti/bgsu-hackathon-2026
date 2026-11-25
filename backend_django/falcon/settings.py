@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     'axes',
     'accounts',
     'features',
+    'chat',
 ]
 
 MIDDLEWARE = [

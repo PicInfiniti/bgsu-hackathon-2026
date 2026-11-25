@@ -27,8 +27,8 @@ Legend: **Native** = Django models/views · **Bridge** = Django routes to the re
 | Ask Aivana, recommendations, preparation brief (streamed) | ✅ | ✅ | Bridge (streaming passes through Django) | ✅ reused tests + SSE test |
 | Aivana privacy: pseudonymize, Private mode ON | ✅ | ✅ | Bridge (same code) | ✅ reused tests |
 | ICA voice separation | ✅ | ✅ | Bridge | ✅ reused tests |
-| Chat (members only, encrypted, block/report/delete) | ✅ | — | Phase E: Channels consumers | — |
-| Voice/video calls (ring, accept/decline, missed, join) | ✅ (calls-wip) | — | Phase E: Channels | — |
+| Chat (members only, encrypted, block/report/delete) | ✅ | ✅ | Native models + DRF views + Channels socket | ✅ test_chat + 2-window browser check |
+| Voice/video calls (ring, accept/decline, missed, join, max 6) | ✅ (calls-wip) | ✅ | Native Channels signaling | ✅ test_chat + browser: decline, then accept, video both ways |
 | Importing the FastAPI database | — | — | Phase D2: management command | — |
 | Native Django models for meetings, notes, film, strategy, roster | — | — | Phase D2+, one area at a time | — |
 
