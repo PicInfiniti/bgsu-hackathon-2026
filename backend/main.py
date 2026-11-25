@@ -20,6 +20,8 @@ from . import film_routes
 from . import strategy
 from . import security
 from . import auth_routes
+from . import chat_routes
+from .chat import seed_demo as seed_chat
 from .auth import Accounts
 from . import roster as roster_mod
 
@@ -62,6 +64,8 @@ register(app, store, notebook, extra_notifications=lambda now: film_routes.film_
 accounts = Accounts(db_path)
 accounts.seed_demo()  # synthetic demo accounts (password in README.md → Demo accounts)
 auth_routes.install(app, accounts, store, notebook, film_room, lambda: {p['id'] for p in DEMO['players']})
+chat = chat_routes.install(app, accounts, store, film_room)
+seed_chat(chat, accounts)  # synthetic demo chats, only when there are none
 film_routes.register(app, store, notebook, film_room)
 
 

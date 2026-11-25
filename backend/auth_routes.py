@@ -53,6 +53,8 @@ def install(app, accounts, store, notebook, film_room, roster_ids):
         stream = STREAM.match(path)
         if stream and request.method == 'GET' and stream.group(1) in accounts.shared_with('film', user['player_id']):
             return await call_next(request)
+        if path.startswith('/api/chat/'):
+            return await call_next(request)  # chat checks membership itself, for coaches and players alike
         if path == '/api/me' or path.startswith('/api/me/'):
             if not user['player_id']:
                 return JSONResponse({'detail': 'Your coach has not linked your account to a player yet.'}, status_code=403)
