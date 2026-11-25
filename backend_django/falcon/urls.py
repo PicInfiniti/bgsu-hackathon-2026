@@ -1,0 +1,9 @@
+from django.contrib import admin
+from django.urls import include, path
+
+from accounts.admin import coach_admin
+
+urlpatterns = [
+    path('admin/', coach_admin.urls),
+    path('', include('accounts.urls')),
+]

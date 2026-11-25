@@ -1,5 +1,18 @@
 import './styles.scss';
 
+// Django checks a CSRF token on every change: send it back from its cookie on /api calls (same site only).
+const csrfToken = () => document.cookie.split('; ').find(c => c.startsWith('csrftoken='))?.slice(10) || '';
+const nativeFetch = window.fetch.bind(window);
+window.fetch = async (input, init = {}) => {
+  const url = typeof input === 'string' ? input : input.url;
+  const method = (init.method || (typeof input === 'string' ? 'GET' : input.method) || 'GET').toUpperCase();
+  if (url.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    if (!csrfToken()) await nativeFetch('/api/auth/csrf', { credentials: 'same-origin' }).catch(() => {});
+    init = { ...init, credentials: 'same-origin', headers: { ...(init.headers || {}), 'X-CSRFToken': csrfToken() } };
+  }
+  return nativeFetch(input, init);
+};
+
 const route = window.location.pathname.replace(/\/$/, '') || '/';
 const app = document.querySelector('#app');
 
