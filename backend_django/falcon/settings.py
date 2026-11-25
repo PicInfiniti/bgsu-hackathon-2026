@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     'features',
     'chat',
     'roster',
+    'schedule',
 ]
 
 MIDDLEWARE = [

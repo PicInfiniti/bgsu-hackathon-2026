@@ -39,6 +39,8 @@ def legacy():
     from backend import main  # creates the reused stores on the database above
     from roster import service as roster_service
     roster_service.apply()  # the roster is a Django model now: its players win over the old table
+    from schedule import service as schedule_service
+    schedule_service.take_over(main.notebook)  # events and played lists are Django models now
     return main
 
 

@@ -25,6 +25,10 @@ def fastapi_db():
     seed_demo(Chat(accounts), accounts)
     from backend.roster import Roster
     Roster(path).update('p03', {'last_name': 'Imported'})
+    from backend.notebook import Notebook
+    nb = Notebook(path)
+    game = nb.create_event({'type': 'game', 'title': 'vs Imported', 'start_at': '2026-11-07T15:30'})
+    nb.save_game_list(game['id'], '2026-11-07', ['p03'], {'p03'})
     Roster(Path(tempfile.mkdtemp()) / 'reset.sqlite3')  # leave the shared roster list as it was
     return path, DEMO_PASSWORD
 
@@ -56,5 +60,8 @@ def test_import_moves_accounts_links_shares_notes_and_chats_without_changing_the
     assert roster_service.get('p03')['name'].endswith('Imported')
     Player.objects.all().delete()
     roster_service.apply()
+    from schedule import service as schedule_service
+    imported = next(e for e in schedule_service.list_events() if e['title'] == 'vs Imported')
+    assert schedule_service.game_list(imported['id'], '2026-11-07')['player_ids'] == ['p03']
     coach = User.objects.get(email_key=email_key('coach.demo@bgsu.edu'))
     assert chat_service.open_direct(coach, jordan.id)['id'] in {c['id'] for c in chat_service.chats(jordan)}  # same 1-on-1, not a new one

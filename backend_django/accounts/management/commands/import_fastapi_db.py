@@ -22,7 +22,7 @@ from django.db import transaction
 
 PREFIX = 'enc:v1:'
 REUSED_TABLES = ['meetings', 'extraction_runs', 'record_edits', 'strategy_boards', 'settings', 'folders', 'notes', 'note_versions',
-                 'note_attachments', 'ink_strokes', 'events', 'notifications', 'game_lists', 'game_players', 'films', 'film_players', 'clips',
+                 'note_attachments', 'ink_strokes', 'notifications', 'films', 'film_players', 'clips',
                  'playlists', 'playlist_clips', 'film_notes', 'film_note_players', 'quick_grades', 'film_summaries', 'play_diagrams',
                  'diagram_players', 'film_packs', 'skill_checks', 'position_skills']
 
@@ -118,6 +118,23 @@ class Command(BaseCommand):
                         **{k: r[k] for k in ('number', 'position', 'position_group', 'season') if k in cols},
                         **{k: r[k] for k in ('class_year', 'height', 'weight') if k in cols}, 'active': bool(r['active'])})
                 counts['players'] = Player.objects.count()
+            if 'events' in tables:  # the schedule is Django models now
+                from schedule.models import Event, GameList, GamePlayer
+                Event.objects.all().delete()
+                for r in src.execute('SELECT * FROM events ORDER BY id'):
+                    row = {c: r[c] for c in Event.COLUMNS if c in r.keys()}
+                    row.update(todo=row.get('todo') or 0, repeat_weekly=row.get('repeat_weekly') or 0, duration_min=row.get('duration_min') or 60)
+                    Event.objects.create(**row)
+                known = set(Event.objects.values_list('id', flat=True))
+                if 'game_lists' in tables:
+                    for r in src.execute('SELECT * FROM game_lists'):
+                        if r['event_id'] in known:
+                            GameList.objects.create(event_id=r['event_id'], game_date=r['game_date'], saved_at=r['saved_at'])
+                if 'game_players' in tables:
+                    for r in src.execute('SELECT * FROM game_players'):
+                        if r['event_id'] in known:
+                            GamePlayer.objects.get_or_create(event_id=r['event_id'], game_date=r['game_date'], player_id=r['player_id'])
+                counts['events'] = len(known)
             if 'shares' in tables:
                 for r in src.execute('SELECT * FROM shares'):
                     Share.objects.update_or_create(kind=r['kind'], item_id=r['item_id'], defaults={'audience': json.loads(r['audience'])})

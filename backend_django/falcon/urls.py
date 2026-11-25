@@ -9,5 +9,6 @@ urlpatterns = [
     path('', include('features.native_urls')),
     path('', include('chat.urls')),
     path('', include('roster.urls')),
+    path('', include('schedule.urls')),
     path('', include('features.urls')),  # the bridge: everything else under /api/, last
 ]
