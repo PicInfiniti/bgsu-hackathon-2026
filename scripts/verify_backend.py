@@ -21,6 +21,7 @@ def main():
     parser.add_argument('--port', type=int, default=8001)
     args = parser.parse_args()
     env = os.environ.copy()
+    env['COACH_AUTH_DISABLED'] = '1'  # a disposable test server: the API checks run without sign-in
     if args.live:
         if args.key_file:
             lines = [line.strip() for line in args.key_file.read_text().splitlines() if line.strip() and not line.lstrip().startswith('#')]

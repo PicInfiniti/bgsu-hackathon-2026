@@ -1,5 +1,7 @@
 """Readiness fixes: a note's homework is saved once (F1), the same content is never saved twice,
 and old practice-pack duplicates are cleaned up with their text repaired (F7)."""
+import os as _os
+_os.environ.setdefault('COACH_AUTH_DISABLED', '1')  # these tests call the API without signing in; test_auth.py checks sign-in
 import json
 import os
 import sqlite3

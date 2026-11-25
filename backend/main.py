@@ -19,6 +19,8 @@ from .film import FilmRoom
 from . import film_routes
 from . import strategy
 from . import security
+from . import auth_routes
+from .auth import Accounts
 from . import roster as roster_mod
 
 load_environment()
@@ -57,6 +59,9 @@ roster_mod.on_change(_sync_film_sets)
 roster = roster_mod.Roster(db_path)
 film_room = FilmRoom(db_path, Path(os.environ.get('COACH_FILM_DIR', Path(__file__).resolve().parents[1] / 'data' / 'film')))
 register(app, store, notebook, extra_notifications=lambda now: film_routes.film_notifications(film_room, now), film_room=film_room)
+accounts = Accounts(db_path)
+accounts.seed_demo()  # synthetic demo accounts (password in README.md → Demo accounts)
+auth_routes.install(app, accounts, store, notebook, film_room, lambda: {p['id'] for p in DEMO['players']})
 film_routes.register(app, store, notebook, film_room)
 
 

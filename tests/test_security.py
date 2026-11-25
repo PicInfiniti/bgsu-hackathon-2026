@@ -1,4 +1,6 @@
 """Privacy: encryption at rest, pseudonymized AI requests, Private mode and HTTP headers."""
+import os as _os
+_os.environ.setdefault('COACH_AUTH_DISABLED', '1')  # these tests call the API without signing in; test_auth.py checks sign-in
 import json
 import os
 import sqlite3

@@ -1,5 +1,7 @@
 """Players (add, edit, inactive, next season), notebook folders, settings, tours,
 games played (official games only) and program-standard counts."""
+import os as _os
+_os.environ.setdefault('COACH_AUTH_DISABLED', '1')  # these tests call the API without signing in; test_auth.py checks sign-in
 import os
 import tempfile
 import unittest

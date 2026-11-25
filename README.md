@@ -196,6 +196,18 @@ npm --prefix frontend run build
 .venv/bin/python scripts/verify_backend.py --port 18001 --live --key-file aivana.api
 ```
 
+### Demo accounts (synthetic, this computer only)
+
+Sign in at `/login`. The role comes from the account, not from the "I'm a Coach / I'm a Player" toggle.
+
+| Role | Email | Linked player |
+|---|---|---|
+| Coach | `coach.demo@bgsu.edu` | – |
+| Player | `jordan.demo@bgsu.edu` | Jordan Ellis (p02) |
+| Player | `taylor.demo@bgsu.edu` | Taylor Hayes (p06) |
+
+All three use the demo password `Falcons-Demo-2026` (set in `backend/auth.py`; they are created only when the accounts table is empty). Change or remove them before any real use. New players join with a team invite code from **Team & invites**. The old `demo` / `demo` sign-in was replaced by these accounts.
+
 HTTP smoke checks use a disposable SQLite file and cannot load the private `.env` in no-AI mode. Extraction output remains unsaved pending coach review; only the explicitly approved practice fixture is saved in the disposable check. See `docs/qa-2026-11-21.md` for actual evidence and remaining browser/data-pack checks.
 
 ---
