@@ -65,7 +65,8 @@ DATABASES = {'default': dj_database_url.config(default=f"sqlite:///{BASE_DIR / '
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = 'accounts.User'
 
-PASSWORD_HASHERS = ['django.contrib.auth.hashers.Argon2PasswordHasher', 'django.contrib.auth.hashers.ScryptPasswordHasher']
+PASSWORD_HASHERS = ['django.contrib.auth.hashers.Argon2PasswordHasher', 'django.contrib.auth.hashers.ScryptPasswordHasher',
+                    'accounts.hashers.FastApiScryptHasher']  # reads passwords imported from the FastAPI version
 AUTH_PASSWORD_VALIDATORS = [{'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator', 'OPTIONS': {'min_length': 10}}]
 AUTHENTICATION_BACKENDS = ['axes.backends.AxesStandaloneBackend', 'accounts.backends.EmailBackend']
 

@@ -1,0 +1,51 @@
+"""Importing the FastAPI database: read from a copy, accounts keep their passwords (then become Argon2),
+links, sharing, player notes and chats come across, and the source file is not changed."""
+import hashlib
+import tempfile
+from pathlib import Path
+
+import pytest
+from django.core.management import call_command
+
+from accounts.models import User, email_key
+from chat import service as chat_service
+
+pytestmark = pytest.mark.django_db(transaction=True)
+
+
+def fastapi_db():
+    from backend.auth import DEMO_PASSWORD, Accounts
+    from backend.chat import Chat, seed_demo
+    path = Path(tempfile.mkdtemp()) / 'coach.sqlite3'
+    accounts = Accounts(path)
+    accounts.seed_demo()
+    accounts.create_user('walk.on@bgsu.edu', 'a-long-password', 'player', 'p09', 'Walk On')
+    accounts.set_share('film', '3', 'team', {'p09'})
+    accounts.save_note('p09', 'My private plan')
+    seed_demo(Chat(accounts), accounts)
+    return path, DEMO_PASSWORD
+
+
+def test_import_moves_accounts_links_shares_notes_and_chats_without_changing_the_source():
+    source, demo_pw = fastapi_db()
+    before = hashlib.sha256(source.read_bytes()).hexdigest()
+    call_command('import_fastapi_db', source=str(source))
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == before  # untouched
+    walk_on = User.objects.get(email_key=email_key('walk.on@bgsu.edu'))
+    assert (walk_on.role, walk_on.player_id, walk_on.name) == ('player', 'p09', 'Walk On')
+    assert walk_on.password.startswith('ffscrypt$')
+    assert walk_on.check_password('a-long-password')                    # the old password still works...
+    walk_on.refresh_from_db()
+    assert walk_on.password.startswith('argon2')                        # ...and is now stored as Argon2
+    assert not walk_on.check_password('wrong-password')
+    from features.models import PlayerNote, Share
+    assert Share.shared_with('film', 'p09') == {'3'}
+    assert [n.body for n in PlayerNote.objects.filter(player_id='p09')] == ['My private plan']
+    jordan = User.objects.get(email_key=email_key('jordan.demo@bgsu.edu'))
+    assert jordan.check_password(demo_pw)
+    titles = sorted(c['title'] for c in chat_service.chats(jordan))
+    assert titles == ['Demo Coach', 'Wide Receivers']
+    group = next(c for c in chat_service.chats(jordan) if c['kind'] == 'group')
+    assert [m['text'] for m in chat_service.messages(jordan, group['id'])][:1] == ['Film at 3:30 today. Bring your notebooks.']
+    coach = User.objects.get(email_key=email_key('coach.demo@bgsu.edu'))
+    assert chat_service.open_direct(coach, jordan.id)['id'] in {c['id'] for c in chat_service.chats(jordan)}  # same 1-on-1, not a new one

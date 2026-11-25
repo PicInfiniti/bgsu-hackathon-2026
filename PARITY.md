@@ -29,7 +29,7 @@ Legend: **Native** = Django models/views · **Bridge** = Django routes to the re
 | ICA voice separation | ✅ | ✅ | Bridge | ✅ reused tests |
 | Chat (members only, encrypted, block/report/delete) | ✅ | ✅ | Native models + DRF views + Channels socket | ✅ test_chat + 2-window browser check |
 | Voice/video calls (ring, accept/decline, missed, join, max 6) | ✅ (calls-wip) | ✅ | Native Channels signaling | ✅ test_chat + browser: decline, then accept, video both ways |
-| Importing the FastAPI database | — | — | Phase D2: management command | — |
+| Importing the FastAPI database | — | ✅ | `manage.py import_fastapi_db` (reads a copy; passwords keep working, become Argon2) | ✅ test_import + real run on Salma's data (copy) |
 | Native Django models for meetings, notes, film, strategy, roster | — | — | Phase D2+, one area at a time | — |
 
 Database: SQLite now. The reused tables are created by migration `features/0002_reused_tables`; PostgreSQL becomes possible

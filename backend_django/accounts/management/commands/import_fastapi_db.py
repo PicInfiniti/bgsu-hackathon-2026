@@ -1,0 +1,158 @@
+"""Import the FastAPI version's database into the Django version.
+
+    python manage.py import_fastapi_db --source ..\\..\\salma-complete\\backend\\coach.sqlite3 [--source-key KEY] [--files DIR]
+
+- The source file is never changed: it is copied to a temporary file first and read from the copy.
+- Meetings, notes, schedule, film, strategy and roster tables are copied as they are (same schema).
+- Accounts, invites, sharing, player notes and chat become Django rows (user ids are mapped).
+- Encrypted values: decrypted with the source key (default: the same DATA_ENCRYPTION_KEY) and encrypted again with this
+  app's key, so the import also works if the two versions use different keys. Nothing is printed.
+- Passwords keep working: the FastAPI scrypt hashes are read by accounts.hashers and become Argon2 at the next sign-in.
+- Run it on a fresh Django database (it replaces the reused tables' rows).
+"""
+import json
+import shutil
+import sqlite3
+import tempfile
+from pathlib import Path
+
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+
+PREFIX = 'enc:v1:'
+REUSED_TABLES = ['meetings', 'extraction_runs', 'record_edits', 'strategy_boards', 'players', 'settings', 'folders', 'notes', 'note_versions',
+                 'note_attachments', 'ink_strokes', 'events', 'notifications', 'game_lists', 'game_players', 'films', 'film_players', 'clips',
+                 'playlists', 'playlist_clips', 'film_notes', 'film_note_players', 'quick_grades', 'film_summaries', 'play_diagrams',
+                 'diagram_players', 'film_packs', 'skill_checks', 'position_skills']
+
+
+class Command(BaseCommand):
+    help = 'Import the FastAPI database (read from a copy) into the Django version.'
+
+    def add_arguments(self, parser):
+        parser.add_argument('--source', required=True, help='The FastAPI coach.sqlite3 (it is not changed).')
+        parser.add_argument('--source-key', default=None, help='Only if the FastAPI version used a different DATA_ENCRYPTION_KEY.')
+        parser.add_argument('--files', default=None, help='Optional: the FastAPI <db>_files folder with note photos, to copy.')
+
+    def handle(self, *args, **opts):
+        from backend.security import seal, unseal
+        source = Path(opts['source'])
+        if not source.is_file():
+            raise CommandError(f'Not found: {source}')
+        old_cipher = None
+        if opts['source_key']:
+            from cryptography.fernet import Fernet
+            old_cipher = Fernet(opts['source_key'].encode())
+
+        def recrypt(value):
+            if not isinstance(value, str) or not value.startswith(PREFIX):
+                return value
+            plain = old_cipher.decrypt(value[len(PREFIX):].encode()).decode() if old_cipher else unseal(value)
+            return seal(plain)
+
+        def plain(value):
+            if not isinstance(value, str) or not value.startswith(PREFIX):
+                return value
+            return old_cipher.decrypt(value[len(PREFIX):].encode()).decode() if old_cipher else unseal(value)
+
+        tmp = Path(tempfile.mkdtemp(prefix='falcon-import-')) / 'source-copy.sqlite3'
+        with sqlite3.connect(f'file:{source}?mode=ro', uri=True) as original, sqlite3.connect(tmp) as copy:
+            original.backup(copy)  # a consistent copy, even while the FastAPI app is running; the original is opened read-only
+        src = sqlite3.connect(tmp)
+        src.row_factory = sqlite3.Row
+        tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+
+        from features.bridge import legacy, legacy_db_path
+        legacy()  # make sure the reused tables exist in the target
+        target = sqlite3.connect(legacy_db_path())
+        counts = {}
+        with target:
+            target.execute('PRAGMA foreign_keys = OFF')
+            for table in REUSED_TABLES:
+                if table not in tables:
+                    continue
+                cols_src = [r[1] for r in src.execute(f'PRAGMA table_info({table})')]
+                cols_dst = [r[1] for r in target.execute(f'PRAGMA table_info({table})')]
+                cols = [c for c in cols_src if c in cols_dst]
+                rows = src.execute(f'SELECT {", ".join(cols)} FROM {table}').fetchall()
+                target.execute(f'DELETE FROM {table}')
+                target.executemany(f'INSERT INTO {table} ({", ".join(cols)}) VALUES ({", ".join("?" * len(cols))})',
+                                   [tuple(recrypt(v) for v in row) for row in rows])
+                counts[table] = len(rows)
+
+        from accounts.models import Invite, Team, User, email_key
+        from chat.models import Block, Chat, Member, Message, Report
+        from features.models import PlayerNote, Share
+        user_map = {}
+        with transaction.atomic():
+            team, _ = Team.objects.get_or_create(id=settings.TEAM_ID, defaults={'name': 'Falcons'})
+            if 'users' in tables:
+                for r in src.execute('SELECT * FROM users ORDER BY id'):
+                    email = plain(r['email'])
+                    user = User.objects.filter(email_key=email_key(email)).first()
+                    if user is None:
+                        user = User(email_key=email_key(email), email=email, team=team, role=r['role'])
+                    user.name, user.role, user.player_id, user.is_active = plain(r['name']) or '', r['role'], r['player_id'], bool(r['active'])
+                    user.is_staff = r['role'] == 'coach'
+                    if r['password'].startswith('scrypt$'):
+                        user.password = 'ffscrypt$' + r['password']
+                    if user.player_id:  # one account per player: the imported link wins
+                        User.objects.filter(player_id=user.player_id).exclude(pk=user.pk).update(player_id=None)
+                    user.save()
+                    user_map[r['id']] = user.id
+                counts['users'] = len(user_map)
+            if 'invites' in tables:
+                from datetime import datetime
+                for r in src.execute('SELECT * FROM invites'):
+                    Invite.objects.update_or_create(code=r['code'], defaults={
+                        'team': team, 'player_id': r['player_id'], 'created_by_id': user_map.get(r['created_by']),
+                        'created_at': datetime.fromisoformat(r['created_at']), 'expires_at': datetime.fromisoformat(r['expires_at']),
+                        'revoked': bool(r['revoked']), 'used_by_id': user_map.get(r['used_by'])})
+            if 'shares' in tables:
+                for r in src.execute('SELECT * FROM shares'):
+                    Share.objects.update_or_create(kind=r['kind'], item_id=r['item_id'], defaults={'audience': json.loads(r['audience'])})
+            if 'player_notes' in tables:
+                PlayerNote.objects.all().delete()
+                for r in src.execute('SELECT * FROM player_notes'):
+                    PlayerNote.objects.create(player_id=r['player_id'], body=plain(r['body']), updated_at=r['updated_at'])
+            if 'chats' in tables:
+                Chat.objects.all().delete()
+                chat_map, msg_map = {}, {}
+                for r in src.execute('SELECT * FROM chats ORDER BY id'):
+                    chat_map[r['id']] = Chat.objects.create(kind=r['kind'], name=plain(r['name']) or '', direct_key=None,
+                                                            created_by_id=user_map.get(r['created_by']), created_at=r['created_at']).id
+                for r in src.execute('SELECT * FROM chat_messages ORDER BY id'):
+                    if r['chat_id'] not in chat_map:
+                        continue
+                    msg_map[r['id']] = Message.objects.create(
+                        chat_id=chat_map[r['chat_id']], user_id=user_map.get(r['user_id']), body=plain(r['body']) or '',
+                        attachment=plain(r['attachment']) if 'attachment' in r.keys() else None, system=bool(r['system']) if 'system' in r.keys() else False,
+                        deleted=bool(r['deleted']), created_at=r['created_at']).id
+                remap = lambda old: max([v for k, v in msg_map.items() if k <= old], default=0)  # noqa: E731
+                for r in src.execute('SELECT * FROM chat_members'):
+                    if r['chat_id'] in chat_map and r['user_id'] in user_map:
+                        Member.objects.create(chat_id=chat_map[r['chat_id']], user_id=user_map[r['user_id']], owner=bool(r['owner']),
+                                              since_message=remap(r['since_message']), last_read=remap(r['last_read']))
+                for chat in Chat.objects.filter(kind='direct'):  # rebuild the 1-on-1 keys with the new user ids
+                    pair = sorted(Member.objects.filter(chat=chat).values_list('user_id', flat=True))
+                    if len(pair) == 2:
+                        chat.direct_key = f'{pair[0]}:{pair[1]}'
+                        chat.save(update_fields=['direct_key'])
+                for r in src.execute('SELECT * FROM chat_blocks'):
+                    if r['user_id'] in user_map and r['blocked_id'] in user_map:
+                        Block.objects.get_or_create(user_id=user_map[r['user_id']], blocked_id=user_map[r['blocked_id']])
+                for r in src.execute('SELECT * FROM chat_reports'):
+                    if r['message_id'] in msg_map:
+                        Report.objects.create(message_id=msg_map[r['message_id']], reporter_id=user_map.get(r['reporter']), reason=plain(r['reason']) or '',
+                                              created_at=r['created_at'], resolved=bool(r['resolved']))
+                counts['chats'], counts['chat messages'] = len(chat_map), len(msg_map)
+        src.close()
+        if opts['files']:
+            dest = legacy_db_path().with_name(legacy_db_path().stem + '_files')
+            shutil.copytree(opts['files'], dest, dirs_exist_ok=True)
+            counts['note files folder'] = 1
+        shutil.rmtree(tmp.parent, ignore_errors=True)
+        for name, n in counts.items():
+            self.stdout.write(f'{name}: {n}')
+        self.stdout.write(self.style.SUCCESS('Imported. The FastAPI database was not changed.'))
