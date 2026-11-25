@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { filterChats, shortTime, totalUnread } from '../src/chat-ui.js';
+
+const chats = [
+  { title: 'Wide Receivers', unread: 2, members: [{ name: 'Jordan Ellis' }, { name: 'Taylor Hayes' }] },
+  { title: 'Demo Coach', unread: 0, members: [{ name: 'Demo Coach' }] },
+];
+
+test('chat search matches titles and member names', () => {
+  assert.deepEqual(filterChats(chats, 'taylor').map(c => c.title), ['Wide Receivers']);
+  assert.deepEqual(filterChats(chats, ' COACH ').map(c => c.title), ['Demo Coach']);
+  assert.equal(filterChats(chats, '').length, 2);
+  assert.equal(totalUnread(chats), 2);
+});
+
+test('times read like a messaging app', () => {
+  const now = new Date('2026-11-25T15:00:00');
+  assert.match(shortTime('2026-11-25T14:05:00', now), /2:05/);
+  assert.equal(shortTime('2026-11-23T10:00:00', now), 'Mon');
+  assert.equal(shortTime('2026-10-02T10:00:00', now), 'Oct 2');
+  assert.equal(shortTime(null, now), '');
+});

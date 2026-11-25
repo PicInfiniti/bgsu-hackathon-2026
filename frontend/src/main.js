@@ -32,6 +32,8 @@ import { renderPlayerFilm } from './player-film.js';
 import { createQuickNote } from './quick-note.js';
 import { createProfileMenu } from './profile-menu.js';
 import { mountTeamPage } from './team-page.js';
+import { mountChat } from './chat-ui.js';
+import './chat.scss';
 import { roster, isActive, applyRoster } from './roster-store.js';
 import { SMART_VIEWS, notebookRows, viewCounts, DELETE_FOLDER_TEXT } from './notebook-views.js';
 import { openPlayerForm } from './player-form.js';
@@ -90,6 +92,7 @@ document.querySelector('#app').innerHTML = `
       <button data-view="strategy">${icon('football')} Strategy</button>
       <button data-view="players">${icon('people')} Players</button>
       <button data-view="tasks">${icon('check')} Homework <b id="nav-count" title="Late homework"></b></button>
+      <button data-view="chat"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg> Chat <i class="chat-unread-nav" id="chat-count" hidden></i></button>
       <button data-view="team">${icon('people')} Team &amp; invites</button>
     </nav>
   </aside>
@@ -163,6 +166,7 @@ document.querySelector('#app').innerHTML = `
       </section>
       <section id="strategy" class="view" hidden></section>
       <section id="team" class="view" hidden></section>
+      <section id="chat" class="view" hidden></section>
       <section id="settings" class="view" hidden><div id="settings-root"></div></section>
       <section id="help" class="view" hidden><div id="help-root"></div></section>
       <section id="assistant" class="view" hidden>
@@ -401,11 +405,12 @@ function renderActionBoard(actions = items().filter(i => i.kind === 'action')) {
   $('#task-list').innerHTML = rows;
   $('#task-list').querySelectorAll('[data-action-key]').forEach(row => { if (expanded.has(row.dataset.actionKey)) row.querySelector('details').open = true; });
 }
-const PAGE_TITLES = {desk:'Home', schedule:'Schedule', meetings:"Coach's notebook", film:'Film room', players:'Players', tasks:'Homework', assistant:'Ask Aivana about a player', strategy:'Strategy', team:'Team & invites', settings:'Settings', help:'Help & Q&A'};
+const PAGE_TITLES = {desk:'Home', schedule:'Schedule', meetings:"Coach's notebook", film:'Film room', players:'Players', tasks:'Homework', assistant:'Ask Aivana about a player', strategy:'Strategy', team:'Team & invites', chat:'Chat', settings:'Settings', help:'Help & Q&A'};
 function switchView(next) {
   view = next;
   if (next === 'strategy') strategyRoom?.show();
   if (next === 'team') teamPage?.show();
+  if (next === 'chat') chatPage?.show(); else chatPage?.hide();
   $('#page-title').textContent = PAGE_TITLES[next] || 'Home';
   $('#message').hidden = true; // a validation message belongs to the page it came from
   document.title = `${PAGE_TITLES[next] || 'Home'} | Falcon Follow-up`;
@@ -827,6 +832,10 @@ function openReviewDraft({meeting, items: drafted}) {
 }
 // Strategy board (from the team's main branch). Its library list is a GET without a body.
 const strategyApi = (path, body, method) => api(path, body, method || (body === undefined ? 'GET' : 'POST'));
+var chatPage = mountChat($('#chat'), {me: window.__falconUser || {id: 0}, notify,
+  api: (path, body, method) => api(path, body, method || (body === undefined ? 'GET' : 'POST')),
+  onUnread: (n) => { const b = $('#chat-count'); b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n); },
+  openAttachment: (a) => { switchView(a.kind === 'film' ? 'film' : 'strategy'); }});
 var teamPage = mountTeamPage($('#team'), {api, notify, players: demo.players});
 var strategyRoom = initializeStrategy($('#strategy'), {players: demo.players, api: strategyApi, notify, today});
 const filmRoom = createFilmRoom($('#film-root'), {api, notify, players: demo.players, getMode: () => mode, openReviewDraft, openPlayer: (id) => openPlayerTimeline(id), onChanged: () => refreshHomeData()});

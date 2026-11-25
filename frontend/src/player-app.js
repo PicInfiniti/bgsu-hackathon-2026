@@ -4,6 +4,8 @@
 import './player.scss';
 import './strategy.scss';
 import { fieldSvg } from './strategy-field.js';
+import { mountChat } from './chat-ui.js';
+import './chat.scss';
 
 const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const PLAYER_PAGES = [
@@ -11,7 +13,6 @@ export const PLAYER_PAGES = [
   ['film', 'Film'], ['strategy', 'Strategy'], ['chat', 'Chat'], ['health', 'Health'],
 ];
 const SOON = {
-  chat: ['Chat is coming soon', 'Message your coach and teammates one-on-one or in groups. You will only see chats you are a member of, and messages are encrypted and never sent to AI.'],
   health: ['Health is coming soon', 'Your workouts from the coach, check-offs and an estimated calories count. Your health data belongs to you: the coach only sees what you choose to share.'],
 };
 
@@ -55,7 +56,7 @@ export function startPlayerApp(root, user) {
       <nav aria-label="Player pages">${PLAYER_PAGES.map(([id, label]) => `<button type="button" data-page="${id}">${label}${SOON[id] ? ' <small>soon</small>' : ''}</button>`).join('')}</nav>
       <div class="pa-who"><strong data-name>${esc(user.name || user.email)}</strong><small>Player · ${esc(user.email)}</small><button type="button" class="pa-signout" data-signout>Sign out</button></div></aside>
     <main class="pa-main"><header class="pa-top"><h1 data-title>Home</h1><span class="pa-lock">🔒 Only you and your coach see your homework. Your notes are private to you.</span></header>
-      <div class="pa-toast" role="status" hidden></div><section data-content aria-live="polite"></section></main></div>`;
+      <div class="pa-toast" role="status" hidden></div><section data-content aria-live="polite"></section><section data-chat hidden></section></main></div>`;
   const $ = (s) => root.querySelector(s);
   const toast = (msg, bad) => { const t = $('.pa-toast'); t.textContent = msg; t.className = `pa-toast${bad ? ' bad' : ''}`; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3000); };
 
@@ -93,7 +94,6 @@ export function startPlayerApp(root, user) {
       const full = await Promise.all(boards.map(b => api(`/me/strategy/${encodeURIComponent(b.id)}`)));
       return full.map(b => `<section class="pa-card pa-board"><h3>${esc(b.title)}</h3><small>${esc([b.date, b.opponent].filter(Boolean).join(' · '))} · view only</small><div class="pa-field">${fieldSvg(b, [], { interactive: false })}</div>${b.notes ? `<p>${esc(b.notes)}</p>` : ''}</section>`).join('');
     },
-    chat: async () => soon('chat'),
     health: async () => soon('health'),
   };
   const soon = (id) => `<section class="pa-card pa-soon"><h2>${SOON[id][0]}</h2><p>${SOON[id][1]}</p></section>`;
@@ -107,9 +107,12 @@ export function startPlayerApp(root, user) {
 
   async function show(next) {
     page = next;
+    $('[data-chat]').hidden = page !== 'chat'; $('[data-content]').hidden = page === 'chat';
+    if (page === 'chat') chat.show(); else chat.hide();
     const label = PLAYER_PAGES.find(([id]) => id === page)[1];
     root.querySelectorAll('[data-page]').forEach(b => b.closest('nav') && b.setAttribute('aria-current', String(b.dataset.page === page)));
     $('[data-title]').textContent = label; document.title = `${label} | Falcon Follow-up`;
+    if (page === 'chat') return;
     $('[data-content]').innerHTML = '<p class="pa-empty">Loading…</p>';
     try { $('[data-content]').innerHTML = await pages[page](); }
     catch (error) { $('[data-content]').innerHTML = `<section class="pa-card"><p class="pa-empty">${esc(error.message)}</p></section>`; }
@@ -127,6 +130,9 @@ export function startPlayerApp(root, user) {
     const box = $('#pa-note'); if (!box.value.trim()) return;
     try { await api('/me/notes', { body: box.value }); toast('Note saved.'); show('notes'); } catch (error) { toast(error.message, true); }
   });
+  const chat = mountChat($('[data-chat]'), { me: user, api, notify: toast,
+    onUnread: (n) => { const b = root.querySelector('[data-page="chat"]'); b.innerHTML = `Chat${n ? ` <i class="chat-unread-nav">${n > 99 ? '99+' : n}</i>` : ''}`; },
+    openAttachment: (a) => show(a.kind === 'film' ? 'film' : 'strategy') });
   api('/me').then(data => { me = data; if (data.player) $('[data-name]').textContent = data.player.name; show('home'); })
     .catch(error => { $('[data-content]').innerHTML = `<section class="pa-card"><p class="pa-empty">${esc(error.message)}</p></section>`; });
 }
