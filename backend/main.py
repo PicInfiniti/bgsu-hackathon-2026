@@ -61,11 +61,15 @@ roster_mod.on_change(_sync_film_sets)
 roster = roster_mod.Roster(db_path)
 film_room = FilmRoom(db_path, Path(os.environ.get('COACH_FILM_DIR', Path(__file__).resolve().parents[1] / 'data' / 'film')))
 register(app, store, notebook, extra_notifications=lambda now: film_routes.film_notifications(film_room, now), film_room=film_room)
-accounts = Accounts(db_path)
-accounts.seed_demo()  # synthetic demo accounts (password in README.md → Demo accounts)
-auth_routes.install(app, accounts, store, notebook, film_room, lambda: {p['id'] for p in DEMO['players']})
-chat = chat_routes.install(app, accounts, store, film_room)
-seed_chat(chat, accounts)  # synthetic demo chats, only when there are none
+if os.environ.get('FALCON_EMBEDDED') == '1':
+    # Inside the Django version: Django owns accounts, sessions, sharing and chat (backend_django/).
+    accounts = chat = None
+else:
+    accounts = Accounts(db_path)
+    accounts.seed_demo()  # synthetic demo accounts (password in README.md → Demo accounts)
+    auth_routes.install(app, accounts, store, notebook, film_room, lambda: {p['id'] for p in DEMO['players']})
+    chat = chat_routes.install(app, accounts, store, film_room)
+    seed_chat(chat, accounts)  # synthetic demo chats, only when there are none
 film_routes.register(app, store, notebook, film_room)
 
 

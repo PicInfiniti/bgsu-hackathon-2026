@@ -6,4 +6,6 @@ from accounts.admin import coach_admin
 urlpatterns = [
     path('admin/', coach_admin.urls),
     path('', include('accounts.urls')),
+    path('', include('features.native_urls')),
+    path('', include('features.urls')),  # the bridge: everything else under /api/, last
 ]

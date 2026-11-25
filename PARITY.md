@@ -1,0 +1,36 @@
+# FastAPI → Django parity checklist
+
+Option 1 (step by step), chosen by Salma on Nov 25, 2026. Django serves **every** address. Each area is first served through
+the bridge (`backend_django/features/bridge.py`: Django does sign-in, CSRF, access rules and headers, then runs the tested route
+code from `backend/`). After that, the area is rewritten as native Django models and views, one at a time, and removed from the bridge.
+
+Legend: **Native** = Django models/views · **Bridge** = Django routes to the reused, tested code · **—** = not yet.
+
+| Area | FastAPI | Django | How it's served | Tested in Django |
+|---|---|---|---|---|
+| Sign-in, sign-out, sessions, CSRF | ✅ | ✅ | Native (Argon2, django-axes, httpOnly + SameSite cookies) | ✅ test_accounts |
+| demo/demo (DEMO_LOGIN=1) | ✅ | ✅ | Native | ✅ |
+| Roles from the account, role mismatch | ✅ | ✅ | Native | ✅ |
+| Invites (single use, 14 days), linking players | ✅ | ✅ | Native | ✅ |
+| Access rules (players only reach their own pages) | ✅ | ✅ | Native middleware + per-view permissions | ✅ test_bridge |
+| Security headers, no CORS, no API docs | ✅ | ✅ | Native | ✅ |
+| Encrypted emails/names (same key, same format) | ✅ | ✅ | Native `EncryptedTextField` | ✅ |
+| Admin page (coaches only) | — | ✅ | Native | ✅ |
+| Player pages: homework, calendar, own notes, shared film/boards | ✅ | ✅ | Native views; reads meetings/events via the reused code | ✅ |
+| Sharing film / boards (coach) | ✅ | ✅ | Native `Share` model | ✅ |
+| Meetings, extraction, review, homework | ✅ | ✅ | Bridge | ✅ reused tests + routing test |
+| Notes, folders, versions, photo/pen/voice, transcripts | ✅ | ✅ | Bridge | ✅ reused tests + routing test |
+| Schedule, events, .ics export, game lists | ✅ | ✅ | Bridge | ✅ reused tests |
+| Roster / players / development / status | ✅ | ✅ | Bridge | ✅ reused tests + routing test |
+| Film room, clips, playlists, packs, skill checks | ✅ | ✅ | Bridge | ✅ reused tests |
+| Strategy boards | ✅ | ✅ | Bridge | ✅ reused tests |
+| Ask Aivana, recommendations, preparation brief (streamed) | ✅ | ✅ | Bridge (streaming passes through Django) | ✅ reused tests + SSE test |
+| Aivana privacy: pseudonymize, Private mode ON | ✅ | ✅ | Bridge (same code) | ✅ reused tests |
+| ICA voice separation | ✅ | ✅ | Bridge | ✅ reused tests |
+| Chat (members only, encrypted, block/report/delete) | ✅ | — | Phase E: Channels consumers | — |
+| Voice/video calls (ring, accept/decline, missed, join) | ✅ (calls-wip) | — | Phase E: Channels | — |
+| Importing the FastAPI database | — | — | Phase D2: management command | — |
+| Native Django models for meetings, notes, film, strategy, roster | — | — | Phase D2+, one area at a time | — |
+
+Database: SQLite now. The reused tables are created by migration `features/0002_reused_tables`; PostgreSQL becomes possible
+once every area is a native Django model (settings already read `DATABASE_URL`).

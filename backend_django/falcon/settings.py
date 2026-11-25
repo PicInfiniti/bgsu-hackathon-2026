@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     'channels',
     'axes',
     'accounts',
+    'features',
 ]
 
 MIDDLEWARE = [
@@ -112,3 +113,6 @@ LOGGING = {'version': 1, 'disable_existing_loggers': False, 'handlers': {'consol
 
 TEAM_ID = 'falcons'
 DEMO_PASSWORD = 'Falcons-Demo-2026'     # synthetic demo accounts only (see README → Demo accounts)
+
+# JSON bodies such as ICA recordings (base64) and photos can be large; film uploads are streamed.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 45 * 1024 * 1024

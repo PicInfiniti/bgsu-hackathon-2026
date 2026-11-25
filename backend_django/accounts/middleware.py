@@ -35,8 +35,10 @@ class ApiAccessMiddleware:
                 return JsonResponse({'detail': 'Your coach has not linked your account to a player yet.'}, status=403)
             return self.get_response(request)
         stream = STREAM.match(path)
-        if stream and request.method == 'GET' and getattr(self, 'film_shared', None) and self.film_shared(stream.group(1), user.player_id):
-            return self.get_response(request)
+        if stream and request.method == 'GET' and user.player_id:
+            from features.models import Share
+            if stream.group(1) in Share.shared_with('film', user.player_id):
+                return self.get_response(request)
         return JsonResponse({'detail': 'Players cannot open this.'}, status=403)
 
 
