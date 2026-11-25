@@ -21,7 +21,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 PREFIX = 'enc:v1:'
-REUSED_TABLES = ['meetings', 'extraction_runs', 'record_edits', 'strategy_boards', 'players', 'settings', 'folders', 'notes', 'note_versions',
+REUSED_TABLES = ['meetings', 'extraction_runs', 'record_edits', 'strategy_boards', 'settings', 'folders', 'notes', 'note_versions',
                  'note_attachments', 'ink_strokes', 'events', 'notifications', 'game_lists', 'game_players', 'films', 'film_players', 'clips',
                  'playlists', 'playlist_clips', 'film_notes', 'film_note_players', 'quick_grades', 'film_summaries', 'play_diagrams',
                  'diagram_players', 'film_packs', 'skill_checks', 'position_skills']
@@ -109,6 +109,15 @@ class Command(BaseCommand):
                         'team': team, 'player_id': r['player_id'], 'created_by_id': user_map.get(r['created_by']),
                         'created_at': datetime.fromisoformat(r['created_at']), 'expires_at': datetime.fromisoformat(r['expires_at']),
                         'revoked': bool(r['revoked']), 'used_by_id': user_map.get(r['used_by'])})
+            if 'players' in tables:  # the roster is a Django model now
+                from roster.models import Player
+                cols = {r[1] for r in src.execute('PRAGMA table_info(players)')}
+                for r in src.execute('SELECT * FROM players'):
+                    Player.objects.update_or_create(id=r['id'], defaults={
+                        **{k: plain(r[k]) for k in ('first_name', 'last_name', 'nickname', 'photo')},
+                        **{k: r[k] for k in ('number', 'position', 'position_group', 'season') if k in cols},
+                        **{k: r[k] for k in ('class_year', 'height', 'weight') if k in cols}, 'active': bool(r['active'])})
+                counts['players'] = Player.objects.count()
             if 'shares' in tables:
                 for r in src.execute('SELECT * FROM shares'):
                     Share.objects.update_or_create(kind=r['kind'], item_id=r['item_id'], defaults={'audience': json.loads(r['audience'])})
@@ -148,6 +157,8 @@ class Command(BaseCommand):
                                               created_at=r['created_at'], resolved=bool(r['resolved']))
                 counts['chats'], counts['chat messages'] = len(chat_map), len(msg_map)
         src.close()
+        from roster import service as roster_service
+        roster_service.apply()
         if opts['files']:
             dest = legacy_db_path().with_name(legacy_db_path().stem + '_files')
             shutil.copytree(opts['files'], dest, dirs_exist_ok=True)

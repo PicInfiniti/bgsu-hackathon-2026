@@ -37,6 +37,8 @@ def legacy():
     os.environ.setdefault('COACH_DB_PATH', str(legacy_db_path()))
     os.environ.setdefault('COACH_FILM_DIR', str(settings.REPO_DIR / 'data' / 'film'))
     from backend import main  # creates the reused stores on the database above
+    from roster import service as roster_service
+    roster_service.apply()  # the roster is a Django model now: its players win over the old table
     return main
 
 
