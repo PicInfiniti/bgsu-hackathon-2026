@@ -153,12 +153,15 @@ def code_recommendations(records, players, player_ids, today, game=None, last_on
     late = [r for r in records if status_of(r, today) == 'late']
     due_soon = [r for r in records if status_of(r, today) == 'open' and r['due_date'] and r['due_date'] <= soon]
     undated = [r for r in records if status_of(r, today) == 'open' and not r['due_date']]
+    def names_of(r):  # a long list of names is hard to read: say how many players instead
+        n = len(r.get('player_ids') or [])
+        return r['who'] if n <= 4 else ('the whole team' if n >= len([p for p in players if p.get('active', True)]) else f"{n} players")
     for r in late[:3]:
-        recs.append({'action': f"Follow up with {r['who']} on \"{r['text']}\". It was due {r['due_date']} and no record says it was finished.",
+        recs.append({'action': f"Follow up with {names_of(r)} on \"{r['text']}\". It was due {r['due_date']} and no record says it was finished.",
                      'why': 'Late assignment in an approved meeting record.', 'source_ids': [r['source_id']], 'priority': 1})
-        facts.append({'text': f"{r['who']}: \"{r['text']}\" was due {r['due_date']} and is still open.", 'source_ids': [r['source_id']]})
+        facts.append({'text': f"{names_of(r)}: \"{r['text']}\" was due {r['due_date']} and is still open.", 'source_ids': [r['source_id']]})
     for r in due_soon[:2]:
-        recs.append({'action': f"Check {r['who']}'s progress on \"{r['text']}\" before {r['due_date']}.", 'why': 'Assignment due within 3 days.', 'source_ids': [r['source_id']], 'priority': 2})
+        recs.append({'action': f"Check {names_of(r)}'s progress on \"{r['text']}\" before {r['due_date']}.", 'why': 'Assignment due within 3 days.', 'source_ids': [r['source_id']], 'priority': 2})
     # Recurring improvement themes (same tag/skill in 2+ records).
     themes = {}
     for r in records:
@@ -225,6 +228,7 @@ def code_questions(records, today):
     """Up to 3 discussion questions for the next meeting, built from the records (never new facts)."""
     out = []
     for r in records:
+        r = {**r, 'text': str(r['text']).strip().rstrip('.')}
         if len(out) == 3:
             break
         if r['kind'] == 'action' and status_of(r, today) in ('late', 'open'):
