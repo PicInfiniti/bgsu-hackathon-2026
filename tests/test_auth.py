@@ -79,6 +79,18 @@ class AccessTests(unittest.TestCase):
             c.post('/api/auth/login', json={'email': 'taylor.demo@bgsu.edu', 'password': 'wrong-password-1'})
         self.assertEqual(c.post('/api/auth/login', json={'email': 'taylor.demo@bgsu.edu', 'password': DEMO_PASSWORD}).status_code, 429)
 
+    def test_demo_demo_follows_the_toggle_only_when_turned_on(self):
+        c = self.client()
+        self.assertEqual(c.post('/api/auth/login', json={'email': 'demo', 'password': 'demo', 'role': 'coach'}).status_code, 401)  # off by default
+        with patch.dict(os.environ, {'DEMO_LOGIN': '1'}):
+            coach = c.post('/api/auth/login', json={'email': 'demo', 'password': 'demo', 'role': 'coach'}).json()['user']
+            self.assertEqual((coach['role'], coach['email']), ('coach', 'coach.demo@bgsu.edu'))
+            player = self.client().post('/api/auth/login', json={'email': 'Demo ', 'password': 'demo', 'role': 'player'}).json()['user']
+            self.assertEqual((player['role'], player['player_id']), ('player', 'p02'))
+            self.assertEqual(self.client().post('/api/auth/login', json={'email': 'demo', 'password': 'wrong', 'role': 'coach'}).status_code, 401)
+            # real accounts keep their role check
+            self.assertEqual(self.client().post('/api/auth/login', json={'email': 'jordan.demo@bgsu.edu', 'password': DEMO_PASSWORD, 'role': 'coach'}).status_code, 403)
+
     def test_logout_ends_the_session(self):
         c = self.client('coach.demo@bgsu.edu', 'coach')
         self.assertEqual(c.get('/api/auth/me').json()['user']['role'], 'coach')

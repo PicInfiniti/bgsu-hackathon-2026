@@ -206,7 +206,7 @@ Sign in at `/login`. The role comes from the account, not from the "I'm a Coach 
 | Player | `jordan.demo@bgsu.edu` | Jordan Ellis (p02) |
 | Player | `taylor.demo@bgsu.edu` | Taylor Hayes (p06) |
 
-All three use the demo password `Falcons-Demo-2026` (set in `backend/auth.py`; they are created only when the accounts table is empty). Change or remove them before any real use. New players join with a team invite code from **Team & invites**. The old `demo` / `demo` sign-in was replaced by these accounts.
+All three use the demo password `Falcons-Demo-2026` (set in `backend/auth.py`; they are created only when the accounts table is empty). Change or remove them before any real use. New players join with a team invite code from **Team & invites**. Quick demo sign-in: with `DEMO_LOGIN=1` in `backend/.env`, `demo` / `demo` opens the demo coach ("I'm a Coach") or Jordan ("I'm a Player"). Remove `DEMO_LOGIN` before any real use.
 
 HTTP smoke checks use a disposable SQLite file and cannot load the private `.env` in no-AI mode. Extraction output remains unsaved pending coach review; only the explicitly approved practice fixture is saved in the disposable check. See `docs/qa-2026-11-21.md` for actual evidence and remaining browser/data-pack checks.
 

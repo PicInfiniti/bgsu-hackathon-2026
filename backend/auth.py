@@ -35,6 +35,14 @@ DEMO_ACCOUNTS = [
     {'email': 'taylor.demo@bgsu.edu', 'role': 'player', 'player_id': 'p06', 'name': 'Taylor Hayes'},
 ]
 DEMO_PASSWORD = 'Falcons-Demo-2026'
+# Quick demo sign-in: "demo" / "demo" opens the demo coach or the demo player (Jordan), following the toggle.
+# Only for the synthetic demo on this computer: on only when backend/.env has DEMO_LOGIN=1. Remove it before real use.
+DEMO_ALIAS = {'coach': 'coach.demo@bgsu.edu', 'player': 'jordan.demo@bgsu.edu'}
+
+
+def demo_login_enabled():
+    import os
+    return os.environ.get('DEMO_LOGIN') == '1'
 
 
 class AuthError(Exception):
@@ -160,6 +168,9 @@ class Accounts:
     def login(self, email, password, wanted_role=None, address='local'):
         if not isinstance(email, str) or not isinstance(password, str):
             raise AuthError('Enter your email and password.', 422)
+        demo = demo_login_enabled() and email.strip().lower() == 'demo' and password == 'demo'
+        if demo:
+            email = DEMO_ALIAS['player' if wanted_role == 'player' else 'coach']
         key = email_key(email)
         if self.limiter.blocked('e:' + key, 'a:' + address):
             raise AuthError('Too many attempts. Wait 15 minutes and try again.', 429)
@@ -171,7 +182,7 @@ class Accounts:
             verify_password(password, _DUMMY)  # same work either way, so timing does not reveal accounts
             ok = False
         else:
-            ok = verify_password(password, row['password'])
+            ok = demo or verify_password(password, row['password'])
         if not ok:
             self.limiter.fail('e:' + key, 'a:' + address)
             raise AuthError('Email or password is not correct.', 401)
