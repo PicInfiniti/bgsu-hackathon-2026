@@ -38,6 +38,8 @@ INSTALLED_APPS = [
     'chat',
     'roster',
     'schedule',
+    'meetings',
+    'notes',
 ]
 
 MIDDLEWARE = [
@@ -116,6 +118,7 @@ LOGGING = {'version': 1, 'disable_existing_loggers': False, 'handlers': {'consol
            'loggers': {'django.request': {'handlers': ['console'], 'level': 'ERROR'}, 'axes': {'handlers': ['console'], 'level': 'WARNING'}}}
 
 TEAM_ID = 'falcons'
+NOTE_FILES_DIR = os.environ.get('NOTE_FILES_DIR') or str(BASE_DIR / 'falcon_files')   # note photos and pen drawings (git-ignored)
 DEMO_PASSWORD = 'Falcons-Demo-2026'     # synthetic demo accounts only (see README → Demo accounts)
 
 # JSON bodies such as ICA recordings (base64) and photos can be large; film uploads are streamed.

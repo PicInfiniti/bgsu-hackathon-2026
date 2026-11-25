@@ -27,3 +27,6 @@ backend/*_files/
 
 # Uploaded film, drawings and frame captures
 data/film/
+
+# Django version: note photos and pen drawings
+backend_django/falcon_files/

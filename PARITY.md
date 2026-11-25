@@ -18,11 +18,12 @@ Legend: **Native** = Django models/views · **Bridge** = Django routes to the re
 | Admin page (coaches only) | — | ✅ | Native | ✅ |
 | Player pages: homework, calendar, own notes, shared film/boards | ✅ | ✅ | Native views; reads meetings/events via the reused code | ✅ |
 | Sharing film / boards (coach) | ✅ | ✅ | Native `Share` model | ✅ |
-| Meetings, extraction, review, homework | ✅ | ✅ | Bridge | ✅ reused tests + routing test |
-| Notes, folders, versions, photo/pen/voice, transcripts | ✅ | ✅ | Bridge | ✅ reused tests + routing test |
+| Meetings, extraction drafts, coach approval, review log, homework | ✅ | ✅ | **Native** `meetings` models (encrypted documents) + DRF views | ✅ test_meetings_notes + import |
+| Notes, folders, versions, pen strokes, photo/ink files, settings, bell | ✅ | ✅ | **Native** `notes` models (encrypted) + DRF views | ✅ test_meetings_notes + import |
+| Photo-to-text, transcript clean-up, note recap (AI) | ✅ | ✅ | Bridge (moves with areas 6–7) | ✅ reused tests |
 | Schedule: events, repeats, .ics export, search, checklist, who played | ✅ | ✅ | **Native** `schedule` models + DRF views | ✅ test_schedule + import |
 | Roster / players (add, edit, inactive, next season) | ✅ | ✅ | **Native** `roster.Player` model + DRF views; encrypted names/photo | ✅ test_roster + import |
-| Player development / status | ✅ | ✅ | Bridge (moves with meetings) | ✅ reused tests |
+| Player development / status | ✅ | ✅ | **Native** views | ✅ test_schedule |
 | Film room, clips, playlists, packs, skill checks | ✅ | ✅ | Bridge | ✅ reused tests |
 | Strategy boards | ✅ | ✅ | Bridge | ✅ reused tests |
 | Ask Aivana, recommendations, preparation brief (streamed) | ✅ | ✅ | Bridge (streaming passes through Django) | ✅ reused tests + SSE test |

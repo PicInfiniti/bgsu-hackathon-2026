@@ -41,6 +41,12 @@ def legacy():
     roster_service.apply()  # the roster is a Django model now: its players win over the old table
     from schedule import service as schedule_service
     schedule_service.take_over(main.notebook)  # events and played lists are Django models now
+    from meetings import store as meeting_store
+    meeting_store.take_over(main.store)  # meetings, extraction drafts and review logs are Django models now
+    from notes import service as notes_service
+    notes_service.take_over(main.notebook)  # notes, folders, settings and the bell are Django models now
+    from backend import security
+    security.set_private_mode(notes_service.settings()['privacy']['private_mode'])
     return main
 
 

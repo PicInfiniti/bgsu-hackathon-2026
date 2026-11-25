@@ -10,5 +10,7 @@ urlpatterns = [
     path('', include('chat.urls')),
     path('', include('roster.urls')),
     path('', include('schedule.urls')),
+    path('', include('meetings.urls')),
+    path('', include('notes.urls')),
     path('', include('features.urls')),  # the bridge: everything else under /api/, last
 ]

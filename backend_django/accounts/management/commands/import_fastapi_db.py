@@ -21,10 +21,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 PREFIX = 'enc:v1:'
-REUSED_TABLES = ['meetings', 'extraction_runs', 'record_edits', 'strategy_boards', 'settings', 'folders', 'notes', 'note_versions',
-                 'note_attachments', 'ink_strokes', 'notifications', 'films', 'film_players', 'clips',
-                 'playlists', 'playlist_clips', 'film_notes', 'film_note_players', 'quick_grades', 'film_summaries', 'play_diagrams',
-                 'diagram_players', 'film_packs', 'skill_checks', 'position_skills']
+REUSED_TABLES = ['strategy_boards', 'films', 'film_players', 'clips', 'playlists', 'playlist_clips', 'film_notes', 'film_note_players',
+                 'quick_grades', 'film_summaries', 'play_diagrams', 'diagram_players', 'film_packs', 'skill_checks', 'position_skills']
 
 
 class Command(BaseCommand):
@@ -135,6 +133,58 @@ class Command(BaseCommand):
                         if r['event_id'] in known:
                             GamePlayer.objects.get_or_create(event_id=r['event_id'], game_date=r['game_date'], player_id=r['player_id'])
                 counts['events'] = len(known)
+            # meetings, extraction drafts and review logs (Django models)
+            from meetings.models import ExtractionRun, Meeting, RecordEdit
+            from backend.security import load as load_json
+            if 'meetings' in tables:
+                Meeting.objects.all().delete()
+                for r in src.execute('SELECT id, body FROM meetings'):
+                    body = json.loads(plain(r['body'])) if r['body'].startswith(PREFIX) else load_json(r['body'])
+                    Meeting.objects.create(id=r['id'], date=body['date'], source_note_id=body.get('source_note_id'), body=body)
+                counts['meetings'] = Meeting.objects.count()
+            if 'extraction_runs' in tables:
+                ExtractionRun.objects.all().delete()
+                for r in src.execute('SELECT * FROM extraction_runs'):
+                    ExtractionRun.objects.create(id=r['id'], body=json.loads(plain(r['body'])), saved_meeting_id=r['saved_meeting_id'])
+            if 'record_edits' in tables:
+                RecordEdit.objects.all().delete()
+                for r in src.execute('SELECT * FROM record_edits'):
+                    RecordEdit.objects.create(id=r['id'], meeting_id=r['meeting_id'], extraction_id=r['extraction_id'], draft_id=r['draft_id'],
+                                              change_type=r['change_type'], field_changes=json.loads(plain(r['field_changes'])))
+            # the notebook (Django models)
+            from notes.models import Folder, InkStroke, Note, NoteAttachment, NoteVersion, Notification, Setting
+            if 'folders' in tables:
+                Folder.objects.all().delete()
+                for r in src.execute('SELECT * FROM folders'):
+                    Folder.objects.create(id=r['id'], name=r['name'], archived_at=r['archived_at'], created_at=r['created_at'])
+            if 'notes' in tables:
+                Note.objects.all().delete()
+                ncols = {c[1] for c in src.execute('PRAGMA table_info(notes)')}
+                for r in src.execute('SELECT * FROM notes'):
+                    get = lambda k: r[k] if k in ncols else None  # noqa: E731
+                    Note.objects.create(id=r['id'], notebook=r['notebook'], title=plain(r['title']) or '', body=plain(r['body']) or '',
+                                        input_method=r['input_method'] or 'type', meeting_id=r['meeting_id'],
+                                        summary=json.loads(plain(r['summary_json'])) if r['summary_json'] else None,
+                                        segments=json.loads(plain(get('segments_json'))) if get('segments_json') else None,
+                                        note_date=r['note_date'], created_at=r['created_at'], updated_at=r['updated_at'],
+                                        player_id=get('player_id'), folder_id=get('folder_id'))
+                note_ids = set(Note.objects.values_list('id', flat=True))
+                for table, make in (('note_versions', lambda r: NoteVersion(id=r['id'], note_id=r['note_id'], body=plain(r['body']) or '', created_at=r['created_at'], source=r['source'])),
+                                    ('note_attachments', lambda r: NoteAttachment(id=r['id'], note_id=r['note_id'], kind=r['kind'], path=r['path'], created_at=r['created_at'])),
+                                    ('ink_strokes', lambda r: InkStroke(id=r['id'], note_id=r['note_id'], seq=r['seq'], color=r['color'], points=json.loads(r['points_json'])))):
+                    if table in tables:
+                        for r in src.execute(f'SELECT * FROM {table}'):
+                            if r['note_id'] in note_ids:
+                                make(r).save()
+                counts['notes'] = len(note_ids)
+            if 'settings' in tables:
+                for r in src.execute('SELECT key, value FROM settings'):
+                    Setting.objects.update_or_create(key=r['key'], defaults={'value': json.loads(r['value'])})
+            if 'notifications' in tables:
+                Notification.objects.all().delete()
+                for r in src.execute('SELECT * FROM notifications'):
+                    Notification.objects.create(id=r['id'], key=r['key'], kind=r['kind'], text=r['text'] or '', link=r['link'] or '',
+                                                created_at=r['created_at'] or '', read_at=r['read_at'])
             if 'shares' in tables:
                 for r in src.execute('SELECT * FROM shares'):
                     Share.objects.update_or_create(kind=r['kind'], item_id=r['item_id'], defaults={'audience': json.loads(r['audience'])})
