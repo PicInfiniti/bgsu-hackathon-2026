@@ -1,5 +1,7 @@
 // Team chat (coach and player versions). The server decides who may see what: this page only
 // shows what /api/chat returns. Live updates come over a WebSocket; if it drops, we poll.
+import { createCalls } from './calls.js';
+
 const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /** "14:05" today, "Mon" this week, otherwise "Nov 21". */
@@ -44,6 +46,7 @@ export function mountChat(el, { me, api, notify, onUnread = () => {}, openAttach
   }
 
   function bubble(m) {
+    if (m.system) return `<li class="msg-system" data-msg="${m.id}"><span>${/missed|declined|cancelled/i.test(m.text || '') ? '📵' : '📞'} ${esc(m.text)} · ${esc(shortTime(m.at))}</span></li>`;
     const card = m.attachment ? `<button type="button" class="chat-card" data-attachment='${esc(JSON.stringify(m.attachment))}'><span>${m.attachment.kind === 'film' ? '🎬 Film' : '🏈 Strategy board'}</span><strong>${esc(m.attachment.title)}</strong></button>` : '';
     return `<li class="msg ${m.mine ? 'mine' : ''} ${m.deleted ? 'deleted' : ''}" data-msg="${m.id}">
       ${current.kind === 'group' && !m.mine ? `<span class="msg-author">${esc(m.author.name)}</span>` : ''}
@@ -57,11 +60,14 @@ export function mountChat(el, { me, api, notify, onUnread = () => {}, openAttach
     const blocked = other && people.find(p => p.id === other.id)?.blocked;
     $('[data-thread]').innerHTML = `<header class="chat-head"><button type="button" class="chat-back" data-back aria-label="Back to chats">←</button>
         <div><h3>${esc(current.title)}</h3><small>${current.kind === 'group' ? `${current.members.length} members · ${esc(current.members.map(m => m.id === me.id ? 'You' : m.name).join(', '))}` : esc(other?.role === 'coach' ? 'Coach' : 'Player')}</small></div>
+        <button type="button" class="chat-call" data-call-start="voice" aria-label="Voice call" title="Voice call">📞</button>
+        <button type="button" class="chat-call" data-call-start="video" aria-label="Video call" title="Video call">🎥</button>
         <details class="chat-menu"><summary aria-label="Chat options">⋯</summary><div>
           ${current.kind === 'group' && current.owner ? '<button type="button" data-rename>Rename group</button><button type="button" data-add>Add people</button>' : ''}
           ${current.kind === 'group' && current.owner ? current.members.filter(m => m.id !== me.id).map(m => `<button type="button" data-remove="${m.id}">Remove ${esc(m.name)}</button>`).join('') : ''}
           ${current.kind === 'group' ? '<button type="button" data-leave>Leave group</button>' : `<button type="button" data-block="${other?.id}" data-blocked="${blocked ? 1 : 0}">${blocked ? 'Unblock' : 'Block'} ${esc(other?.name || '')}</button>`}
         </div></details></header>
+      ${current.call && !current.call.participants.includes(me.id) && calls.active !== current.id ? `<div class="chat-call-bar"><span>${current.call.kind === 'video' ? '🎥' : '📞'} Call in progress</span><button type="button" data-call-join>Join</button></div>` : ''}
       <ol class="chat-messages" data-messages>${messages.map(bubble).join('') || '<li class="chat-none">No messages yet. Say hello 👋</li>'}</ol>
       <form class="chat-compose" data-compose><div class="chat-share" data-share hidden></div>
         <button type="button" class="chat-attach" data-attach aria-label="Share film or a strategy board">＋</button>
@@ -131,6 +137,8 @@ export function mountChat(el, { me, api, notify, onUnread = () => {}, openAttach
       try { const c = await api('/chat/groups', { name: el.querySelector('[data-group-name]').value, member_ids: ids }); closePicker(); await loadChats(); open(c.id); } catch (error) { notify(error.message, true); }
       return;
     }
+    const callBtn = t.closest('[data-call-start]'); if (callBtn && current) { calls.start(current.id, callBtn.dataset.callStart, current.title); return; }
+    if (t.closest('[data-call-join]') && current?.call) { calls.join(current.id, current.call.kind, current.title); return; }
     if (t.closest('[data-back]')) { current = null; renderThread(); renderList(); return; }
     if (t.closest('[data-attach]')) { shareMenu(); return; }
     const pick = t.closest('[data-pick]'); if (pick) { $('[data-share]').hidden = true; send($('#chat-text').value, JSON.parse(pick.dataset.pick)); return; }
@@ -162,9 +170,12 @@ export function mountChat(el, { me, api, notify, onUnread = () => {}, openAttach
   // Live updates: the socket says "chat N changed"; we fetch the new messages over HTTP.
   function connect() {
     try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/chat/ws`); } catch { ws = null; return; }
-    ws.onmessage = (ev) => { let data; try { data = JSON.parse(ev.data); } catch { return; } if (data.chat_id === current?.id && visible) loadMessages(); else loadChats(); };
+    ws.onmessage = (ev) => { let data; try { data = JSON.parse(ev.data); } catch { return; } if (String(data.type).startsWith('call.')) { calls.handle(data); return; } if (data.chat_id === current?.id && visible) loadMessages(); else loadChats(); };
     ws.onclose = () => { ws = null; setTimeout(connect, 5000); };
   }
+  const nameOf = (id) => current?.members.find(m => m.id === id)?.name || people.find(p => p.id === id)?.name || chats.flatMap(c => c.members).find(m => m.id === id)?.name || 'Someone';
+  const calls = createCalls({ me, api, notify, nameOf, onChange: () => { loadChats().then(() => { if (current && visible) renderThread(); }); },
+    send: (obj) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); else notify('Connection to the app was lost. Try again in a moment.', true); } });
   connect();
   poll = setInterval(() => { if (!ws || ws.readyState !== 1) { loadChats(); if (current && visible) loadMessages(); } else ws.send('ping'); }, 5000);
   loadChats();

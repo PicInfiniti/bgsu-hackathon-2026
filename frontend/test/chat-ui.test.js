@@ -21,3 +21,8 @@ test('times read like a messaging app', () => {
   assert.equal(shortTime('2026-10-02T10:00:00', now), 'Oct 2');
   assert.equal(shortTime(null, now), '');
 });
+
+test('call tiles use 1, 2 or 3 columns', async () => {
+  const { gridColumns } = await import('../src/calls.js');
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map(gridColumns), [1, 2, 2, 2, 3, 3]);
+});

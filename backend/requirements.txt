@@ -4,3 +4,4 @@ python-dotenv>=1.0,<2.0
 cryptography>=42,<51
 numpy>=1.26
 scikit-learn>=1.4
+websockets>=13,<18
