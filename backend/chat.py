@@ -43,6 +43,9 @@ class Chat:
                     reason TEXT, created_at TEXT NOT NULL, resolved INTEGER NOT NULL DEFAULT 0);
                 CREATE INDEX IF NOT EXISTS chat_messages_by_chat ON chat_messages (chat_id, id);
             ''')
+            columns = {r[1] for r in db.execute('PRAGMA table_info(chat_messages)')}
+            if 'system' not in columns:  # call lines ("Video call · 3 min") are system lines, not anyone's words
+                db.execute('ALTER TABLE chat_messages ADD COLUMN system INTEGER NOT NULL DEFAULT 0')
 
     # --- people ----------------------------------------------------------
     def people(self, me):
@@ -203,7 +206,7 @@ class Chat:
         for r in reversed(rows):
             if r['user_id'] in blocked:
                 continue
-            out.append({'id': r['id'], 'author': {'id': r['user_id'], 'name': names.get(r['user_id'], ('Former member', ''))[0]},
+            out.append({'system': bool(r['system']), 'id': r['id'], 'author': {'id': r['user_id'], 'name': names.get(r['user_id'], ('Former member', ''))[0]},
                         'mine': r['user_id'] == me['id'], 'deleted': bool(r['deleted']),
                         'text': None if r['deleted'] else unseal(r['body']), 'at': r['created_at'],
                         'attachment': None if r['deleted'] or not r['attachment'] else json.loads(unseal(r['attachment']))})
@@ -226,13 +229,19 @@ class Chat:
             db.execute('UPDATE chat_members SET last_read = ? WHERE chat_id = ? AND user_id = ?', (msg_id, chat_id, me['id']))
         return msg_id
 
+    def system_line(self, chat_id, user_id, text):
+        """A call line such as "Video call · 3 min" or "Missed voice call" (no call content is ever stored)."""
+        with self.accounts.connect() as db:
+            return db.execute('INSERT INTO chat_messages (chat_id, user_id, body, created_at, system) VALUES (?,?,?,?,1)',
+                              (chat_id, user_id, seal(text), stamp())).lastrowid
+
     def delete(self, me, message_id):
         with self.accounts.connect() as db:
-            row = db.execute('SELECT chat_id, user_id FROM chat_messages WHERE id = ?', (message_id,)).fetchone()
+            row = db.execute('SELECT chat_id, user_id, system FROM chat_messages WHERE id = ?', (message_id,)).fetchone()
             if row is None:
                 raise ChatError('Message not found.', 404)
             self._membership(db, row['chat_id'], me['id'])
-            if row['user_id'] != me['id']:
+            if row['user_id'] != me['id'] or row['system']:
                 raise ChatError('You can only delete your own messages.', 403)
             db.execute("UPDATE chat_messages SET deleted = 1, body = '', attachment = NULL WHERE id = ?", (message_id,))  # the text is gone, not hidden
 
