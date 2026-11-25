@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isDemoLogin, workspaceMode } from '../src/access.js';
+import { workspaceMode } from '../src/access.js';
 import { loadSharedNotebook } from '../src/shared-notebook.js';
 
-test('demo/demo opens Demo; other credentials are not accepted as demo access', () => {
-  assert.equal(isDemoLogin('demo', 'demo'), true);
-  assert.equal(isDemoLogin('demo', 'wrong'), false);
-  assert.equal(isDemoLogin('coach@example.com', 'demo'), false);
+test('the workspace mode comes from the URL (Demo or Live)', () => {
   assert.equal(workspaceMode('?mode=demo'), 'demo');
   assert.equal(workspaceMode('?mode=live'), 'live');
   assert.equal(workspaceMode(''), 'live');

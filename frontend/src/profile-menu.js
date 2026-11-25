@@ -1,5 +1,4 @@
-// Account menu (top right): My profile, Settings, Help & Q&A. There are no real accounts,
-// so there is no Sign out; the menu says so instead of pretending to sign anyone out.
+// Account menu (top right): My profile, Settings, Team & invites, Help & Q&A, and Sign out.
 const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const initialsOf = (name) => (name || 'Coach').split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase()).slice(0, 2).join('');
@@ -17,7 +16,7 @@ export function smallPhoto(file) {
 export const LOCAL_ACCOUNT_NOTE = 'Local demo · one coach on this computer';
 
 export function createProfileMenu(anchor, ctx) {
-  const { getSettings, openSettings, openHelp } = ctx;
+  const { getSettings, openSettings, openHelp, openTeam, signOut, account } = ctx;
   const pop = document.createElement('div'); pop.className = 'profile-pop'; pop.hidden = true; pop.setAttribute('role', 'menu');
   anchor.after(pop);
   function avatar() {
@@ -28,13 +27,16 @@ export function createProfileMenu(anchor, ctx) {
   function render() {
     const s = getSettings(), p = s.profile || {};
     pop.innerHTML = `<div class="pp-head"><span class="pp-avatar">${p.photo ? `<img src="${p.photo}" alt="">` : esc(initialsOf(p.name))}</span><div><strong>${esc(p.name || 'Coach')}</strong><small>${esc([p.role, s.team?.name].filter(Boolean).join(' · ') || 'Falcon Follow-up')}</small></div></div>
-      <button type="button" role="menuitem" data-pp="profile">My profile</button><button type="button" role="menuitem" data-pp="settings">Settings</button><button type="button" role="menuitem" data-pp="help">Help &amp; Q&amp;A</button>
-      <p class="pp-note"><strong>${LOCAL_ACCOUNT_NOTE}.</strong> There are no accounts yet, so there is no Sign out. Anyone who can open the app on this computer can see the notebook.</p>`;
+      <button type="button" role="menuitem" data-pp="profile">My profile</button><button type="button" role="menuitem" data-pp="settings">Settings</button>${openTeam ? '<button type="button" role="menuitem" data-pp="team">Team &amp; invites</button>' : ''}<button type="button" role="menuitem" data-pp="help">Help &amp; Q&amp;A</button>
+      ${signOut ? '<button type="button" role="menuitem" data-pp="signout">Sign out</button>' : ''}
+      <p class="pp-note">${account ? `Signed in as <strong>${esc(account.email)}</strong> · ${account.role === 'coach' ? 'Coach' : 'Player'}.` : `<strong>${LOCAL_ACCOUNT_NOTE}.</strong>`}</p>`;
   }
   anchor.addEventListener('click', (e) => { e.preventDefault(); pop.hidden = !pop.hidden; if (!pop.hidden) render(); });
   pop.addEventListener('click', e => {
     const b = e.target.closest('[data-pp]'); if (!b) return;
     pop.hidden = true;
+    if (b.dataset.pp === 'signout') { signOut?.(); return; }
+    if (b.dataset.pp === 'team') { openTeam?.(); return; }
     if (b.dataset.pp === 'help') openHelp?.(); else openSettings?.(b.dataset.pp === 'profile' ? 'profile' : null);
   });
   document.addEventListener('mousedown', e => { if (!pop.hidden && !pop.contains(e.target) && !anchor.contains(e.target)) pop.hidden = true; });

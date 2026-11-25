@@ -105,6 +105,6 @@ test('who played: active players of the game audience, grouped by room', () => {
   assert.deepEqual(playedChoices(players, 'group:WR').map(([r]) => r), ['WR']);
 });
 
-test('no Sign out without real accounts: the menu says it is a local demo', () => {
+test('the menu falls back to the local demo note when no account is passed', () => {
   assert.equal(LOCAL_ACCOUNT_NOTE, 'Local demo · one coach on this computer');
 });

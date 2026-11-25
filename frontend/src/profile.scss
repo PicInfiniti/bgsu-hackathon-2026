@@ -125,3 +125,18 @@ $green: #2f8a4c;
 .prep-source-list { max-height: 220px; overflow-y: auto; label { display: flex; align-items: start; gap: 8px; padding: 7px 0; border-top: 1px solid #e9dac4; input { width: 15px; height: 15px; margin-top: 2px; accent-color: #c56b2c; flex-shrink: 0; } strong { display: block; font-size: .78rem; font-weight: 600; } small { display: block; font-size: .7rem; color: #a18465; margin-top: 2px; } } }
 .prep-context-note { font-size: .74rem; margin: 4px 0 8px; }
 @media (max-width: 680px) { .prep-target-controls { grid-template-columns: 1fr; label:last-child { grid-column: 1; } } }
+
+// Team & invites (coach)
+.team-page { display: grid; gap: 16px; max-width: 980px; }
+.team-card { padding: 18px 20px; h3 { margin: 0 0 6px; } h4 { margin: 16px 0 4px; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: #8a6a57; } }
+.team-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 10px 0; label { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; font-weight: 700; min-width: 240px; } select { margin: 0; } }
+.team-list { list-style: none; margin: 8px 0 0; padding: 0;
+  li { display: grid; grid-template-columns: minmax(0, 1.4fr) auto minmax(180px, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #efe2d6; &:first-child { border-top: 0; } &.muted { display: block; } }
+  strong, small { display: block; } small { color: #8a6a57; font-size: .75rem; } select { margin: 0; min-width: 0; }
+  code { font-weight: 800; letter-spacing: .04em; color: #4f2c1d; background: #fff1e6; padding: 3px 8px; border-radius: 6px; width: fit-content; } }
+.share-list li { grid-template-columns: minmax(0, 1fr) minmax(180px, 260px); }
+.team-state, .team-role { font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 3px 8px; border-radius: 99px; background: #f3e9df; color: #4f2c1d; width: fit-content; }
+.state-open { background: #dff2e6; color: #1f6f43; }
+.state-revoked, .state-expired { background: #ffe3d6; color: #a33010; }
+.role-coach { background: #4f2c1d; color: #fff; }
+@media (max-width: 760px) { .team-list li, .share-list li { grid-template-columns: 1fr; } }
