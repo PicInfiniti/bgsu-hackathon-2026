@@ -26,8 +26,8 @@ Legend: **Native** = Django models/views · **Bridge** = Django routes to the re
 | Player development / status | ✅ | ✅ | **Native** views | ✅ test_schedule |
 | Film room: films, uploads + range streaming, clips, cut-ups, notes (encrypted), grades, summaries, drawings, skill checks, film packs | ✅ | ✅ | **Native** `film` models + DRF views | ✅ test_film + import |
 | Strategy boards (revisions, conflict check, sharing) | ✅ | ✅ | **Native** `boards` model (encrypted) + DRF views | ✅ test_boards + import |
-| Ask Aivana, recommendations, preparation brief (streamed) | ✅ | ✅ | Bridge (streaming passes through Django) | ✅ reused tests + SSE test |
-| Aivana privacy: pseudonymize, Private mode ON | ✅ | ✅ | Bridge (same code) | ✅ reused tests |
+| Ask Aivana, recommendations, note recap, player Ask, preparation brief (streamed) | ✅ | ✅ | **Native** `ai` views (the Ask brain reads the Django models) | ✅ test_ai + **39/39 through Django** |
+| Aivana privacy: names → codes before every call, Private mode ON by default (setting in the Django DB) | ✅ | ✅ | **Native** (same Aivana client) | ✅ test_ai (no call when private; no real name in payloads) |
 | ICA voice separation | ✅ | ✅ | Bridge | ✅ reused tests |
 | Chat (members only, encrypted, block/report/delete) | ✅ | ✅ | Native models + DRF views + Channels socket | ✅ test_chat + 2-window browser check |
 | Voice/video calls (ring, accept/decline, missed, join, max 6) | ✅ (calls-wip) | ✅ | Native Channels signaling | ✅ test_chat + browser: decline, then accept, video both ways |

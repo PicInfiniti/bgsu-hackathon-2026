@@ -15,8 +15,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from fastapi import FastAPI  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
 
 from backend.core import DEMO, Store  # noqa: E402
 from backend.extraction import normalize_records  # noqa: E402
@@ -177,6 +175,8 @@ def run():
         seed(store)
         notebook = Notebook(path)
         room = FilmRoom(path, os.path.join(directory, 'film'))
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
         from backend import film_routes, notebook_routes
         app = FastAPI()
         notebook_routes.register(app, store, notebook, film_room=room)
