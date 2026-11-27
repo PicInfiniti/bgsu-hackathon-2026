@@ -329,3 +329,25 @@ def prep(request, player_id):
     response = StreamingHttpResponse(events(), content_type='text/event-stream')
     response['Cache-Control'] = 'no-cache'
     return response
+
+
+# ---------- ICA voice separation ----------
+@api_view(['POST'])
+@permission_classes([IsCoach])
+def voice_separate(request):
+    """ICA voice separation of a multi-microphone WAV, on this computer only (never sent to Aivana or stored).
+    The coach listens to each track and says who it is: nothing is named automatically."""
+    import base64
+    import binascii
+    from backend import voice_separation
+    data = body(request)
+    try:
+        wav = base64.b64decode(data.get('wav_base64') or '', validate=True)
+        speakers = data.get('speakers')
+        if not isinstance(speakers, int) or isinstance(speakers, bool):
+            raise ValueError('Choose how many people are speaking.')
+        return Response(voice_separation.separate_wav(wav, speakers))
+    except binascii.Error:
+        return Response({'detail': 'Upload a WAV recording.'}, status=422)
+    except ValueError as error:
+        return Response({'detail': str(error)}, status=422)

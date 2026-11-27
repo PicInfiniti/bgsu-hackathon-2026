@@ -94,7 +94,8 @@ def test_streamed_preparation_brief_streams_through_django():
         c.cookies['ff_session'] = session
         r = await c.post(f'/api/players/{pid}/prep', json.dumps({'mode': 'demo', 'meeting_ids': [with_player['id']], 'purpose': 'meeting'}),
                          content_type='application/json')
-        return r['Content-Type'], b''.join([chunk async for chunk in r.streaming_content]).decode()
+        chunks = [chunk async for chunk in r.streaming_content] if r.is_async else list(r.streaming_content)
+        return r['Content-Type'], b''.join(chunks).decode()
     ctype, body = async_to_sync(run)()
     assert ctype.startswith('text/event-stream')
     assert 'event: context' in body and 'event: delta' in body and 'event: done' in body

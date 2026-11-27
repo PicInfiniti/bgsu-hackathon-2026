@@ -28,7 +28,7 @@ Legend: **Native** = Django models/views · **Bridge** = Django routes to the re
 | Strategy boards (revisions, conflict check, sharing) | ✅ | ✅ | **Native** `boards` model (encrypted) + DRF views | ✅ test_boards + import |
 | Ask Aivana, recommendations, note recap, player Ask, preparation brief (streamed) | ✅ | ✅ | **Native** `ai` views (the Ask brain reads the Django models) | ✅ test_ai + **39/39 through Django** |
 | Aivana privacy: names → codes before every call, Private mode ON by default (setting in the Django DB) | ✅ | ✅ | **Native** (same Aivana client) | ✅ test_ai (no call when private; no real name in payloads) |
-| ICA voice separation | ✅ | ✅ | Bridge | ✅ reused tests |
+| ICA voice separation (2+ microphones, coach labels the tracks) | ✅ | ✅ | **Native** view (same ICA code, on this computer only) | ✅ test_ica |
 | Chat (members only, encrypted, block/report/delete) | ✅ | ✅ | Native models + DRF views + Channels socket | ✅ test_chat + 2-window browser check |
 | Voice/video calls (ring, accept/decline, missed, join, max 6) | ✅ (calls-wip) | ✅ | Native Channels signaling | ✅ test_chat + browser: decline, then accept, video both ways |
 | Importing the FastAPI database | — | ✅ | `manage.py import_fastapi_db` (reads a copy; passwords keep working, become Argon2) | ✅ test_import + real run on Salma's data (copy) |
