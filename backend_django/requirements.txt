@@ -11,4 +11,3 @@ numpy>=1.26
 scikit-learn>=1.4
 pytest>=8
 pytest-django>=4.9
-fastapi>=0.115,<1.0   # until every area is native Django (see PARITY.md)

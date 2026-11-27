@@ -59,10 +59,20 @@ def apply():
     DEMO['players'][:] = merged
     core.PLAYERS.clear()
     core.PLAYERS.update(p['id'] for p in merged)
-    from backend import roster as legacy_roster  # areas not moved yet listen there
-    for fn in _listeners + legacy_roster._listeners:
+    for fn in _listeners:
         fn(merged)
+    _applied['done'] = True
     return merged
+
+
+_applied = {'done': False}
+
+
+def ensure_applied():
+    """Build the shared roster list from the database once per process (later changes call apply() themselves)."""
+    if not _applied['done']:
+        apply()
+        _applied['done'] = True
 
 
 def players():

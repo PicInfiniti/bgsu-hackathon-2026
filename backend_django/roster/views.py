@@ -8,8 +8,7 @@ from . import service
 
 
 def ready():
-    from features.bridge import legacy
-    legacy()  # until every area is native, make sure the shared list is built in the right order
+    service.ensure_applied()
 
 
 @api_view(['GET', 'POST'])

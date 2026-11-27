@@ -20,9 +20,9 @@ def body(request):
 
 
 def note_meeting_link(note_id):
-    from features.bridge import legacy
+    from notes import service as notes_service
     try:
-        return legacy().notebook.get_note(note_id).get('meeting_id')
+        return notes_service.get_note(note_id).get('meeting_id')
     except KeyError:
         return None
 

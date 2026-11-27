@@ -1,5 +1,5 @@
-"""Phase D1: Django serves every route at the same address. Sign-in, CSRF and the access rules are Django's;
-the route code is the tested code from backend/ (whose own tests also run under this environment)."""
+"""Every route is served by Django at the same address: sign-in, CSRF, access rules, JSON shapes and streaming.
+(The old route code is no longer used: every view is a Django view.)"""
 import json
 
 import pytest
@@ -65,7 +65,6 @@ def test_players_are_kept_to_their_own_pages():
 
 
 def test_only_shared_boards_reach_players():
-    from features.bridge import legacy
     from tests_support import board_sample
     from boards import service as board_service
     board = board_service.save_board(board_sample())

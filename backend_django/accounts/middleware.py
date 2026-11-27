@@ -42,6 +42,22 @@ class ApiAccessMiddleware:
         return JsonResponse({'detail': 'Players cannot open this.'}, status=403)
 
 
+class AppStateMiddleware:
+    """Before each API call: the roster list is built from the database (once), and Private mode follows the
+    coach's saved setting, so no AI call can slip out with a stale switch."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.path.startswith('/api/'):
+            from ai.adapters import sync_private_mode
+            from roster.service import ensure_applied
+            ensure_applied()
+            sync_private_mode()
+        return self.get_response(request)
+
+
 class PrivacyHeadersMiddleware:
     """Extra headers the FastAPI app sent: camera/geolocation off, and player data never cached."""
 

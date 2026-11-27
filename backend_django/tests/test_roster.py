@@ -90,8 +90,9 @@ def test_players_routes_and_coach_only():
     assert c.post('/api/players', json.dumps({'first_name': 'X', 'last_name': 'Y', 'number': 120, 'position': 'WR', 'position_group': 'WR'}),
                   content_type='application/json').status_code == 422
     assert c.patch('/api/players/p99', json.dumps({'active': False}), content_type='application/json').status_code == 404
-    from backend import film_routes
-    assert pid in film_routes.ROSTER  # an added player is valid in the Film room too
+    film = c.post('/api/films', json.dumps({'title': 'x', 'source_type': 'link', 'url': 'https://youtu.be/dQw4w9WgXcQ', 'film_date': '2026-11-20',
+                                            'kind': 'game', 'player_ids': [pid]}), content_type='application/json')
+    assert film.status_code == 201  # an added player is valid in the Film room too
     jordan = Client()
     jordan.post('/api/auth/login', json.dumps({'email': 'jordan.demo@bgsu.edu', 'password': settings.DEMO_PASSWORD}), content_type='application/json')
     assert jordan.get('/api/players').status_code == 403

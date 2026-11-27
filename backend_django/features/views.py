@@ -12,7 +12,7 @@ from backend.extraction import applies_to
 from backend.extraction_schema import SENSITIVE_TOPICS
 from backend.notebook import expand_events
 
-from .bridge import legacy
+from ai.adapters import film_room, notebook, store
 from .models import Share, PlayerNote
 
 TEAM_EVENT_TYPES = ('game', 'practice', 'scrimmage', 'film', 'lift', 'walkthrough')
@@ -37,7 +37,7 @@ def me(request):
 @permission_classes([IsLinkedPlayer])
 def homework(request):
     pid, out = request.user.player_id, []
-    for m in legacy().store.list():
+    for m in store().list():
         for i in m['items']:
             if i['kind'] != 'action' or not applies_to(i, pid) or i.get('sensitive') or i.get('topic') in SENSITIVE_TOPICS:
                 continue
@@ -52,7 +52,7 @@ def calendar(request):
     first = request.GET.get('start') or date.today().isoformat()
     try:
         last = request.GET.get('end') or (date.fromisoformat(first) + timedelta(days=42)).isoformat()
-        occ = expand_events(legacy().notebook.list_events(), first, last)
+        occ = expand_events(notebook().list_events(), first, last)
     except ValueError as error:
         return Response({'detail': str(error)}, status=422)
     keep = ('title', 'type', 'start_at', 'end_at', 'duration_min', 'location', 'opponent', 'home_away', 'date')
@@ -102,7 +102,7 @@ def films(request):
     allowed = Share.shared_with('film', request.user.player_id)
     keep = ('id', 'title', 'film_date', 'source_type', 'link_kind', 'embed_id', 'playable', 'file_ext')
     return Response([{k: f.get(k) for k in keep} | ({'link': f.get('source_ref')} if f.get('source_type') == 'link' else {})
-                     for f in legacy().film_room.list_films() if str(f['id']) in allowed])
+                     for f in film_room().list_films() if str(f['id']) in allowed])
 
 
 @api_view(['GET'])
@@ -128,17 +128,17 @@ def _shares(kind):
 @api_view(['GET'])
 @permission_classes([IsCoach])
 def team_shares(request):
-    main = legacy()
+    room = film_room()
     return Response({'film': _shares('film'), 'strategy': _shares('strategy'),
-                     'films': [{'id': str(f['id']), 'title': f['title'], 'date': f.get('film_date')} for f in main.film_room.list_films()],
+                     'films': [{'id': str(f['id']), 'title': f['title'], 'date': f.get('film_date')} for f in room.list_films()],
                      'boards': [{'id': b['id'], 'title': b['title'], 'date': b.get('date')} for b in board_service.list_boards()]})
 
 
 @api_view(['PUT'])
 @permission_classes([IsCoach])
 def share(request, kind, item_id):
-    main = legacy()
-    known = {'film': lambda: {str(f['id']) for f in main.film_room.list_films()}, 'strategy': lambda: {b['id'] for b in board_service.list_boards()}}
+    room = film_room()
+    known = {'film': lambda: {str(f['id']) for f in room.list_films()}, 'strategy': lambda: {b['id'] for b in board_service.list_boards()}}
     if kind not in known:
         return Response({'detail': 'Unknown item type.'}, status=422)
     if item_id not in known[kind]():

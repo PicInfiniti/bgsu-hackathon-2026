@@ -15,5 +15,4 @@ urlpatterns = [
     path('', include('notes.urls')),
     path('', include('film.urls')),
     path('', include('boards.urls')),
-    path('', include('features.urls')),  # the bridge: everything else under /api/, last
 ]

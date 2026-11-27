@@ -54,6 +54,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'accounts.middleware.ApiAccessMiddleware',
+    'accounts.middleware.AppStateMiddleware',
     'accounts.middleware.PrivacyHeadersMiddleware',
     'axes.middleware.AxesMiddleware',
 ]

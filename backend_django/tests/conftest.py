@@ -1,11 +1,11 @@
-"""Test setup: the reused modules get their own throw-away SQLite file (Django's test database is separate)."""
+"""Test setup: throw-away folders for film and note files (Django's test database is separate)."""
 import os
 import tempfile
 from pathlib import Path
 
 _tmp = tempfile.mkdtemp(prefix='falcon-django-tests-')
-os.environ['COACH_DB_PATH'] = str(Path(_tmp) / 'reused.sqlite3')
 os.environ['COACH_FILM_DIR'] = str(Path(_tmp) / 'film')
+os.environ['NOTE_FILES_DIR'] = str(Path(_tmp) / 'note-files')
 os.environ.setdefault('FALCON_TESTING', '1')
 
 import pytest  # noqa: E402
