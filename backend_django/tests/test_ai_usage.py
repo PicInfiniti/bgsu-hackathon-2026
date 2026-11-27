@@ -63,3 +63,41 @@ def test_real_numbers_estimates_private_mode_budget_and_coach_only():
     send(c, 'patch', '/api/settings', {'ai_budget': {'monthly_tokens': 1_000_000}})
     assert c.get('/api/ai-usage').json()['warning'] is False
     assert signed_in('jordan').get('/api/ai-usage').status_code == 403
+
+
+def test_total_allowance_counts_across_months_with_already_used_and_ask_estimate():
+    from datetime import timedelta
+    from django.utils import timezone
+    from ai.models import AiUsage
+    c = signed_in('coach')
+    old = AiUsage.objects.create(feature='Ask Aivana', input_tokens=3000, output_tokens=1000)
+    AiUsage.objects.filter(id=old.id).update(created_at=timezone.now() - timedelta(days=40))  # last month: still counts in total mode
+    AiUsage.objects.create(feature='Ask Aivana', input_tokens=1500, output_tokens=500)
+    AiUsage.objects.create(feature='Note recap', input_tokens=90000, output_tokens=10000)  # not an Ask call: not in the Ask average
+    start = (timezone.localdate() - timedelta(days=60)).isoformat()
+    assert send(c, 'patch', '/api/settings', {'ai_budget': {'mode': 'total', 'total_tokens': 1_000_000, 'start_date': start,
+                                                            'already_used': 50_000}}).status_code == 200
+    a = c.get('/api/ai-usage').json()['allowance']
+    assert (a['mode'], a['limit'], a['used'], a['remaining']) == ('total', 1_000_000, 50_000 + 4000 + 2000 + 100_000, 844_000)
+    assert a['average_call_tokens'] == 3000 and a['questions_left'] == 844_000 // 3000 and a['average_based_on'] == {'feature': 'Ask Aivana', 'calls': 2}
+    assert c.get('/api/ai-usage').json()['resets_on'] is None
+    # a later start date leaves out older calls
+    send(c, 'patch', '/api/settings', {'ai_budget': {'start_date': timezone.localdate().isoformat(), 'already_used': 0}})
+    assert c.get('/api/ai-usage').json()['allowance']['used'] == 102_000
+    # the monthly mode is still there and only counts this month
+    send(c, 'patch', '/api/settings', {'ai_budget': {'mode': 'monthly', 'monthly_tokens': 200_000}})
+    u = c.get('/api/ai-usage').json()
+    assert (u['allowance']['mode'], u['budget'], u['remaining']) == ('monthly', 200_000, 98_000) and u['resets_on']
+    # validation
+    future = (timezone.localdate() + timedelta(days=3)).isoformat()
+    for bad in ({'mode': 'yearly'}, {'total_tokens': 10}, {'start_date': future}, {'start_date': 'soon'}, {'already_used': -1},
+                {'mode': 'total', 'total_tokens': 1000, 'already_used': 5000}, {'balance': 3}):
+        assert send(c, 'patch', '/api/settings', {'ai_budget': bad}).status_code == 422, bad
+    assert signed_in('jordan').get('/api/ai-usage').status_code == 403
+
+
+def test_no_calls_yet_means_no_question_estimate():
+    c = signed_in('coach')
+    send(c, 'patch', '/api/settings', {'ai_budget': {'mode': 'total', 'total_tokens': 1_000_000}})
+    a = c.get('/api/ai-usage').json()['allowance']
+    assert a['remaining'] == 1_000_000 and a['questions_left'] is None

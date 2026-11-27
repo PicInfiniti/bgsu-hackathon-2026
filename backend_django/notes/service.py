@@ -32,8 +32,46 @@ def settings():
         if key in stored:
             result[key] = stored[key]
     result['notification_kinds'].update(stored.get('notification_kinds', {}))
-    result['ai_budget'] = {'monthly_tokens': None, **stored.get('ai_budget', {})}
+    result['ai_budget'] = {**AI_BUDGET_DEFAULT, **stored.get('ai_budget', {})}
     return result
+
+
+AI_BUDGET_DEFAULT = {'mode': 'monthly', 'monthly_tokens': None, 'total_tokens': None, 'start_date': None, 'already_used': 0}
+
+
+def _budget_number(value, low, high, what):
+    if value is None:
+        return None
+    if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
+        raise ValueError(what)
+    return value
+
+
+def validate_ai_budget(budget, current):
+    """Monthly budget (resets on the 1st) or a total allowance (for example Aivana's 1M free tokens) counted from a start date."""
+    from datetime import date
+    from django.utils import timezone
+    if not isinstance(budget, dict) or any(k not in AI_BUDGET_DEFAULT for k in budget):
+        raise ValueError('Unknown AI budget setting.')
+    merged = {**AI_BUDGET_DEFAULT, **current, **budget}
+    if merged['mode'] not in ('monthly', 'total'):
+        raise ValueError('The AI budget is either monthly or a total allowance.')
+    merged['monthly_tokens'] = _budget_number(merged['monthly_tokens'], 1000, 100_000_000,
+                                              'The monthly AI budget is a number of tokens from 1,000 to 100,000,000, or empty for no budget.')
+    merged['total_tokens'] = _budget_number(merged['total_tokens'], 1000, 1_000_000_000,
+                                            'The total allowance is a number of tokens from 1,000 to 1,000,000,000, or empty for none.')
+    merged['already_used'] = _budget_number(merged['already_used'] or 0, 0, 1_000_000_000,
+                                            'Already used is a number of tokens from 0 to 1,000,000,000.')
+    start = merged['start_date']
+    if start is not None:
+        try:
+            if not isinstance(start, str) or date.fromisoformat(start) > timezone.localdate():
+                raise ValueError
+        except ValueError:
+            raise ValueError('The start date is a date (YYYY-MM-DD) that is not in the future.') from None
+    if merged['mode'] == 'total' and merged['total_tokens'] and merged['already_used'] > merged['total_tokens']:
+        raise ValueError('Already used cannot be more than the total allowance.')
+    return merged
 
 
 def update_settings(raw):
@@ -113,11 +151,7 @@ def update_settings(raw):
             raise ValueError('Unknown notification type.')
         changes['notification_kinds'] = {**settings()['notification_kinds'], **kinds}
     if 'ai_budget' in raw:
-        budget = raw['ai_budget']
-        tokens = budget.get('monthly_tokens') if isinstance(budget, dict) else 'bad'
-        if tokens is not None and (not isinstance(tokens, int) or isinstance(tokens, bool) or not 1000 <= tokens <= 100_000_000):
-            raise ValueError('The monthly AI budget is a number of tokens from 1,000 to 100,000,000, or empty for no budget.')
-        changes['ai_budget'] = {'monthly_tokens': tokens}
+        changes['ai_budget'] = validate_ai_budget(raw['ai_budget'], settings()['ai_budget'])
     for key, value in changes.items():
         Setting.objects.update_or_create(key=key, defaults={'value': value})
     return settings()

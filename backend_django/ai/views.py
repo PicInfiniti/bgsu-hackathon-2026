@@ -369,4 +369,4 @@ def ai_usage(request):
     from notes import service as notes_service
     from .usage import summary
     s = notes_service.settings()
-    return Response({**summary(s['ai_budget']['monthly_tokens']), 'private_mode': s['privacy']['private_mode']})
+    return Response({**summary(s['ai_budget']), 'private_mode': s['privacy']['private_mode']})
