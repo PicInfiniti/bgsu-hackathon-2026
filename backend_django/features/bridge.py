@@ -47,6 +47,8 @@ def legacy():
     notes_service.take_over(main.notebook)  # notes, folders, settings and the bell are Django models now
     from backend import security
     security.set_private_mode(notes_service.settings()['privacy']['private_mode'])
+    from film import room as film_room
+    film_room.take_over(main.film_room, settings.FILM_DIR)  # the film room is Django models now
     return main
 
 

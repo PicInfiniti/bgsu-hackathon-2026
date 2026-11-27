@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     'schedule',
     'meetings',
     'notes',
+    'film',
 ]
 
 MIDDLEWARE = [
@@ -118,6 +119,7 @@ LOGGING = {'version': 1, 'disable_existing_loggers': False, 'handlers': {'consol
            'loggers': {'django.request': {'handlers': ['console'], 'level': 'ERROR'}, 'axes': {'handlers': ['console'], 'level': 'WARNING'}}}
 
 TEAM_ID = 'falcons'
+FILM_DIR = os.environ.get('COACH_FILM_DIR') or str(REPO_DIR / 'data' / 'film')   # uploaded game film and drawings (git-ignored)
 NOTE_FILES_DIR = os.environ.get('NOTE_FILES_DIR') or str(BASE_DIR / 'falcon_files')   # note photos and pen drawings (git-ignored)
 DEMO_PASSWORD = 'Falcons-Demo-2026'     # synthetic demo accounts only (see README → Demo accounts)
 

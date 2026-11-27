@@ -21,8 +21,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 PREFIX = 'enc:v1:'
-REUSED_TABLES = ['strategy_boards', 'films', 'film_players', 'clips', 'playlists', 'playlist_clips', 'film_notes', 'film_note_players',
-                 'quick_grades', 'film_summaries', 'play_diagrams', 'diagram_players', 'film_packs', 'skill_checks', 'position_skills']
+REUSED_TABLES = ['strategy_boards']
 
 
 class Command(BaseCommand):
@@ -185,6 +184,10 @@ class Command(BaseCommand):
                 for r in src.execute('SELECT * FROM notifications'):
                     Notification.objects.create(id=r['id'], key=r['key'], kind=r['kind'], text=r['text'] or '', link=r['link'] or '',
                                                 created_at=r['created_at'] or '', read_at=r['read_at'])
+            if 'films' in tables:  # the film room (Django models)
+                import_film(src, tables, plain)
+                from film.models import Film
+                counts['films'] = Film.objects.count()
             if 'shares' in tables:
                 for r in src.execute('SELECT * FROM shares'):
                     Share.objects.update_or_create(kind=r['kind'], item_id=r['item_id'], defaults={'audience': json.loads(r['audience'])})
@@ -234,3 +237,65 @@ class Command(BaseCommand):
         for name, n in counts.items():
             self.stdout.write(f'{name}: {n}')
         self.stdout.write(self.style.SUCCESS('Imported. The FastAPI database was not changed.'))
+
+
+def import_film(src, tables, plain):
+    from film.models import (Clip, DiagramPlayer, Film, FilmNote, FilmNotePlayer, FilmPack, FilmPlayer, FilmSummary, PlayDiagram, Playlist,
+                             PlaylistClip, PositionSkill, QuickGrade, SkillCheck)
+    for model in (Film, Playlist, PlayDiagram, FilmPack, SkillCheck, PositionSkill):
+        model.objects.all().delete()
+
+    def rows(table):
+        return src.execute(f'SELECT * FROM {table}').fetchall() if table in tables else []
+    for r in rows('films'):
+        Film.objects.create(**{c: r[c] for c in Film.COLUMNS if c in r.keys()} | {'status': r['status'] or 'todo'})
+    films = set(Film.objects.values_list('id', flat=True))
+    for r in rows('film_players'):
+        if r['film_id'] in films:
+            FilmPlayer.objects.get_or_create(film_id=r['film_id'], player_id=r['player_id'])
+    for r in rows('clips'):
+        if r['film_id'] in films:
+            Clip.objects.create(**{c: r[c] for c in Clip.COLUMNS}, tags=json.loads(r['tags_json'] or '[]'), player_ids=json.loads(r['player_ids_json'] or '[]'))
+    clips = set(Clip.objects.values_list('id', flat=True))
+    for r in rows('playlists'):
+        Playlist.objects.create(id=r['id'], title=r['title'], kind=r['kind'], filter=json.loads(r['filter_json'] or 'null'), created_at=r['created_at'])
+    for r in rows('playlist_clips'):
+        if r['clip_id'] in clips:
+            PlaylistClip.objects.create(playlist_id=r['playlist_id'], clip_id=r['clip_id'], sort=r['sort'])
+    for r in rows('film_notes'):
+        if r['film_id'] in films:
+            FilmNote.objects.create(id=r['id'], film_id=r['film_id'], clip_id=r['clip_id'] if r['clip_id'] in clips else None, t_seconds=r['t_seconds'],
+                                    text=plain(r['text']), tags=json.loads(r['tags_json'] or '[]'), tone=r['tone'], show_in_pack=bool(r['show_in_pack']),
+                                    created_at=r['created_at'])
+    notes = set(FilmNote.objects.values_list('id', flat=True))
+    for r in rows('film_note_players'):
+        if r['film_note_id'] in notes:
+            FilmNotePlayer.objects.get_or_create(film_note_id=r['film_note_id'], player_id=r['player_id'])
+    for r in rows('quick_grades'):
+        if r['clip_id'] in clips:
+            QuickGrade.objects.create(id=r['id'], clip_id=r['clip_id'], player_id=r['player_id'], result=r['result'], technique=r['technique'],
+                                      effort=r['effort'], reason=r['reason'], created_at=r['created_at'])
+    for r in rows('film_summaries'):
+        if r['film_id'] in films:
+            FilmSummary.objects.create(film_id=r['film_id'], player_id=r['player_id'], coaching_points=plain(r['coaching_points']),
+                                       work_on=plain(r['work_on']), summary=plain(r['summary']), updated_at=r['updated_at'])
+    for r in rows('play_diagrams'):
+        PlayDiagram.objects.create(id=r['id'], title=r['title'], template=r['template'] or 'play', schema_version=r['schema_version'] or 1,
+                                   drawing=json.loads(r['objects_json']), preview_png_path=r['preview_png_path'], background_path=r['background_path'],
+                                   meeting_id=r['meeting_id'], note_id=r['note_id'], film_id=r['film_id'] if r['film_id'] in films else None,
+                                   t_seconds=r['t_seconds'], remember=r['remember'], alt_text=r['alt_text'], tags=json.loads(r['tags_json'] or '[]'),
+                                   created_at=r['created_at'], updated_at=r['updated_at'])
+    diagrams = set(PlayDiagram.objects.values_list('id', flat=True))
+    for r in rows('diagram_players'):
+        if r['diagram_id'] in diagrams:
+            DiagramPlayer.objects.get_or_create(diagram_id=r['diagram_id'], player_id=r['player_id'])
+    for r in rows('position_skills'):
+        PositionSkill.objects.get_or_create(position=r['position'], skill=r['skill'], defaults={'sort': r['sort']})
+    for r in rows('skill_checks'):
+        SkillCheck.objects.create(id=r['id'], player_id=r['player_id'], skill=r['skill'], score=r['score'], why=plain(r['why']) or '',
+                                  source_kind=r['source_kind'], source_ref=r['source_ref'], check_date=r['check_date'], created_at=r['created_at'])
+    for r in rows('film_packs'):
+        FilmPack.objects.create(id=r['id'], token=r['token'], title=r['title'], audience_kind=r['audience_kind'], audience_ref=r['audience_ref'],
+                                items=json.loads(r['items_json']), include_scores=bool(r['include_scores']), due_date=r['due_date'],
+                                expires_at=r['expires_at'], revoked_at=r['revoked_at'], created_at=r['created_at'],
+                                first_opened_at=r['first_opened_at'], last_opened_at=r['last_opened_at'], watched_at=r['watched_at'])

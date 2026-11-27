@@ -161,9 +161,10 @@ def notifications(request):
 
 def film_notifications(now):
     """Film reminders come from the film area (reused code until it moves)."""
-    from features.bridge import legacy
-    from backend import film_routes
-    return film_routes.film_notifications(legacy().film_room, now)
+    from django.conf import settings
+    from film.logic import film_notifications as bell
+    from film.room import FilmRoom
+    return bell(FilmRoom(settings.FILM_DIR), now)
 
 
 @api_view(['POST'])

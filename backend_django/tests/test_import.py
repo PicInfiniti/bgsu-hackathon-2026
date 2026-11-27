@@ -32,6 +32,10 @@ def fastapi_db():
     nb.create_note({'notebook': 'personal', 'title': 'Imported note', 'body': 'From the FastAPI version'})
     from backend.core import Store
     Store(path).seed_pack()
+    from backend.film import FilmRoom as OldFilmRoom
+    old = OldFilmRoom(path, Path(tempfile.mkdtemp()))
+    f = old.create_film({'title': 'Imported film', 'source_type': 'link', 'url': 'https://youtu.be/dQw4w9WgXcQ', 'film_date': '2026-11-20', 'kind': 'game'}, {'p03'})
+    old.create_film_note(f['id'], {'t_seconds': 4, 'text': 'Imported film note', 'player_ids': ['p03']}, {'p03'})
     Roster(Path(tempfile.mkdtemp()) / 'reset.sqlite3')  # leave the shared roster list as it was
     return path, DEMO_PASSWORD
 
@@ -70,5 +74,8 @@ def test_import_moves_accounts_links_shares_notes_and_chats_without_changing_the
     from meetings import store as meeting_store
     assert [n['body'] for n in notes_service.list_notes() if n['title'] == 'Imported note'] == ['From the FastAPI version']
     assert len(meeting_store.all_meetings()) >= 2
+    from django.conf import settings as dj
+    from film.room import FilmRoom
+    assert [n['text'] for n in FilmRoom(dj.FILM_DIR).film_notes(player_id='p03')] == ['Imported film note']
     coach = User.objects.get(email_key=email_key('coach.demo@bgsu.edu'))
     assert chat_service.open_direct(coach, jordan.id)['id'] in {c['id'] for c in chat_service.chats(jordan)}  # same 1-on-1, not a new one
