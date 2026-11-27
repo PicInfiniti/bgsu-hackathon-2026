@@ -140,3 +140,8 @@ $green: #2f8a4c;
 .state-revoked, .state-expired { background: #ffe3d6; color: #a33010; }
 .role-coach { background: #4f2c1d; color: #fff; }
 @media (max-width: 760px) { .team-list li, .share-list li { grid-template-columns: 1fr; } }
+
+// AI usage card (Settings)
+.usage-totals { display: flex; gap: 12px; margin: 8px 0; span { flex: 1; background: #fff8f2; border: 1px solid #f0dccb; border-radius: 10px; padding: 8px 10px; font-size: .78rem; color: #8a6a57; } strong { display: block; font-size: 1.2rem; color: #4f2c1d; } small { display: block; } }
+.usage-table { width: 100%; border-collapse: collapse; font-size: .82rem; margin: 6px 0; th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #f0e4d8; } th:not(:first-child), td:not(:first-child) { text-align: right; } }
+.usage-left { margin: 4px 0; &.warn { color: #a33010; font-weight: 700; } }

@@ -10,6 +10,8 @@ from backend.extraction import enrich_demo, normalize_records
 from backend.extraction_schema import CATEGORIES
 from backend.grouping import annotate_shared_records
 
+from ai.usage import feature
+
 from . import store
 
 
@@ -82,7 +84,8 @@ def extract(request):
             errors = None
             for attempt in range(2):
                 try:
-                    payload = aivana.extract(meeting, players, errors=errors)  # names are pseudonymized inside; Private mode blocks it
+                    with feature('Extraction', request.user):
+                        payload = aivana.extract(meeting, players, errors=errors)  # names are pseudonymized inside; Private mode blocks it
                 except aivana.AivanaError:
                     if not attempt:
                         raise

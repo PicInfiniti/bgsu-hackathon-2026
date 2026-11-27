@@ -25,6 +25,7 @@ from backend.notebook import expand_events, parse_data_url
 from backend.preparation import demo_brief, preparation_context
 
 from .adapters import film_room, notebook, store, sync_private_mode
+from .usage import feature
 
 NOT_FOUND = "I couldn't find that in your notes."
 
@@ -68,7 +69,8 @@ def transcribe(request):
             parsed.append((mime, value.split(',', 1)[1].strip()))
         if mode == 'demo':
             raise ValueError('Reading handwriting and photos uses Aivana. Switch to Live at the top to try it. Demo makes no AI calls.')
-        return Response(logic.finalize_transcription(aivana_notes.transcribe(parsed, DEMO['players'])))
+        with feature('Photo to text', request.user):
+            return Response(logic.finalize_transcription(aivana_notes.transcribe(parsed, DEMO['players'])))
     except (ValueError, aivana.AivanaError) as error:
         return fail(error)
 
@@ -82,7 +84,8 @@ def clean_transcript(request):
         text = data.get('text')
         if not isinstance(text, str) or not text.strip() or len(text) > 20000:
             raise ValueError('Send the spoken words as text (never audio).')
-        payload = logic.demo_clean_transcript(text, DEMO['players']) if mode == 'demo' else aivana_notes.clean_transcript(text, DEMO['players'])
+        with feature('Transcript clean-up', request.user):
+            payload = logic.demo_clean_transcript(text, DEMO['players']) if mode == 'demo' else aivana_notes.clean_transcript(text, DEMO['players'])
         return Response({**logic.finalize_clean(payload, text), 'origin': 'demo' if mode == 'demo' else 'aivana'})
     except (ValueError, aivana.AivanaError) as error:
         return fail(error)
@@ -105,7 +108,8 @@ def recap_for(note_id, mode):
 @permission_classes([IsCoach])
 def summarize(request, note_id):
     try:
-        return Response(recap_for(note_id, mode_of(body(request))))
+        with feature('Note recap', request.user):
+            return Response(recap_for(note_id, mode_of(body(request))))
     except (ValueError, KeyError, aivana.AivanaError) as error:
         return fail(error)
 
@@ -115,7 +119,8 @@ def summarize(request, note_id):
 @permission_classes([IsCoach])
 def assistant_message(request):
     try:
-        return Response(answer(body(request)))
+        with feature('Ask Aivana', request.user):
+            return Response(answer(body(request)))
     except (ValueError, KeyError, aivana.AivanaError) as error:
         return fail(error)
 
@@ -282,7 +287,8 @@ def player_ask(request):
                 result['statements'] = [{'text': s['text'], 'source_ids': [s['source_id']]} for s in sources[:8]]
             else:
                 try:
-                    result = checked_answer(aivana.answer_question(question, person, sources, today), sources)
+                    with feature('Player Ask', request.user):
+                        result = checked_answer(aivana.answer_question(question, person, sources, today), sources)
                 except ValueError as error:
                     raise aivana.AivanaError(str(error)) from None
         return Response({**result, 'sources': sources, 'matched_count': total, 'context_count': len(sources), 'limited': total > len(sources),
@@ -312,6 +318,8 @@ def prep(request, player_id):
     if mode == 'live' and not os.environ.get('AIVANA_API_KEY'):
         return Response({'detail': 'Set AIVANA_API_KEY in the backend environment first.'}, status=503)
 
+    user = request.user
+
     def events():
         metadata = {key: context[key] for key in ('record_count', 'matched_count', 'limited', 'target')}
         metadata['mode'] = mode
@@ -321,8 +329,9 @@ def prep(request, player_id):
                 yield f'event: delta\ndata: {json.dumps({"text": demo_brief(context)})}\n\n'
                 yield 'event: done\ndata: {"finish_reason":"stop"}\n\n'
             else:
-                for event, payload in aivana.preparation_events(context):
-                    yield f'event: {event}\ndata: {json.dumps(payload)}\n\n'
+                with feature('Prep brief', user):
+                    for event, payload in aivana.preparation_events(context):
+                        yield f'event: {event}\ndata: {json.dumps(payload)}\n\n'
         except (aivana.AivanaError, OSError) as error:
             message = str(error) if isinstance(error, aivana.AivanaError) else 'The Aivana connection was interrupted. Please retry.'
             yield f'event: error\ndata: {json.dumps({"message": message})}\n\n'
@@ -351,3 +360,13 @@ def voice_separate(request):
         return Response({'detail': 'Upload a WAV recording.'}, status=422)
     except ValueError as error:
         return Response({'detail': str(error)}, status=422)
+
+
+# ---------- AI usage (coach only) ----------
+@api_view(['GET'])
+@permission_classes([IsCoach])
+def ai_usage(request):
+    from notes import service as notes_service
+    from .usage import summary
+    s = notes_service.settings()
+    return Response({**summary(s['ai_budget']['monthly_tokens']), 'private_mode': s['privacy']['private_mode']})

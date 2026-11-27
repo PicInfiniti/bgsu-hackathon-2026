@@ -1,4 +1,5 @@
 """Small server-side HTTP adapter. No credentials are returned to the browser."""
+import contextvars
 import json
 import os
 import urllib.error
@@ -16,27 +17,75 @@ class AivanaError(Exception):
         self.status = status
 
 
+# Token use: every finished call is reported to the listeners (the Django app stores it). Only numbers are reported:
+# never the prompt, the answer or any player text. Aivana's own "usage" numbers are used when present;
+# otherwise a clear estimate (about 4 characters per token) marked estimated=True.
+usage_context = contextvars.ContextVar('aivana_usage_context', default=None)
+_usage_listeners = []
+
+
+def on_usage(fn):
+    _usage_listeners.append(fn)
+
+
 class _Unmasked:
-    """Wraps the HTTP response so player codes are mapped back to the coach's words in code."""
-    def __init__(self, response, pseudo):
+    """Wraps the HTTP response so player codes are mapped back to the coach's words in code, and counts token use."""
+    def __init__(self, response, pseudo, endpoint='', sent_chars=0):
         self.response, self.pseudo = response, pseudo
+        self.endpoint, self.sent_chars, self.received_chars = endpoint, sent_chars, 0
+        self.usage, self.reported, self.context = None, False, usage_context.get()
+        self._event = ''
 
     def __enter__(self):
         return self
 
     def __exit__(self, *exc):
-        self.response.close()
+        self.close()
         return False
 
+    def _take_usage(self, text):
+        try:
+            payload = json.loads(text)
+        except ValueError:
+            return
+        if isinstance(payload, dict) and isinstance(payload.get('usage'), dict):
+            self.usage = payload['usage']
+
     def read(self, *args):
-        return self.pseudo.unmask_json_text(self.response.read(*args).decode('utf-8')).encode('utf-8')
+        text = self.response.read(*args).decode('utf-8')
+        self.received_chars += len(text)
+        self._take_usage(text)
+        return self.pseudo.unmask_json_text(text).encode('utf-8')
 
     def __iter__(self):
         for raw in self.response:
-            yield self.pseudo.unmask_json_text(raw.decode('utf-8')).encode('utf-8')
+            line = raw.decode('utf-8')
+            self.received_chars += len(line)
+            stripped = line.strip()
+            if stripped.startswith('event:'):
+                self._event = stripped[6:].strip()
+            elif stripped.startswith('data:') and self._event == 'done':
+                self._take_usage(stripped[5:].strip())
+            yield self.pseudo.unmask_json_text(line).encode('utf-8')
 
     def close(self):
         self.response.close()
+        self.report()
+
+    def report(self):
+        if self.reported:
+            return
+        self.reported = True
+        usage = self.usage or {}
+        info = {'endpoint': self.endpoint, 'context': self.context, 'estimated': not self.usage,
+                'input_tokens': int(usage.get('input_tokens') or 0) if self.usage else -(-self.sent_chars // 4),
+                'output_tokens': int(usage.get('output_tokens') or 0) if self.usage else -(-self.received_chars // 4),
+                'cached_tokens': int(usage.get('cached_tokens') or 0), 'credits': float(usage.get('credits') or 0)}
+        for fn in _usage_listeners:
+            try:
+                fn(info)
+            except Exception:  # noqa: BLE001 - counting must never break an answer
+                pass
 
 
 def protect(body):
@@ -56,7 +105,8 @@ def open_request(endpoint, body):
     if private_mode():
         raise AivanaError('Private mode is on, so nothing is sent to Aivana. Turn it off in Settings → Privacy to use AI features.', 403)
     body, pseudo = protect(body)
-    return _Unmasked(_send(endpoint, body), pseudo)
+    sent_chars = len(json.dumps(body, ensure_ascii=False))
+    return _Unmasked(_send(endpoint, body), pseudo, endpoint, sent_chars)
 
 
 def _send(endpoint, body):

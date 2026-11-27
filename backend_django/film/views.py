@@ -19,6 +19,8 @@ from backend.core import DEMO
 from backend.film import ConflictError, next_game, repeat_corrections
 from backend.notebook import expand_events
 
+from ai.usage import feature
+
 from .logic import demo_film_recap, mmss
 from .room import FilmRoom
 
@@ -294,7 +296,8 @@ def recap(request, film_id):
         if body_mode(data) == 'demo':
             result, origin = demo_film_recap(notes), 'demo'
         else:
-            result = aivana_notes.film_recap(f['title'], [{'time': mmss(n['t_seconds']), 'text': n['text'], 'players': n['player_ids'], 'tags': n['tags'], 'tone': n['tone']} for n in notes], DEMO['players'])
+            with feature('Film recap', request.user):
+                result = aivana_notes.film_recap(f['title'], [{'time': mmss(n['t_seconds']), 'text': n['text'], 'players': n['player_ids'], 'tags': n['tags'], 'tone': n['tone']} for n in notes], DEMO['players'])
             origin = 'aivana'
         return {**result, 'origin': origin, 'label': 'From your notes, not from the video'}
     return guard(run)

@@ -10,4 +10,5 @@ urlpatterns = [
     path('api/assistant', views.player_ask),
     re_path(r'^api/players/(?P<player_id>[^/]+)/prep$', views.prep),
     path('api/voice/separate', views.voice_separate),
+    path('api/ai-usage', views.ai_usage),
 ]

@@ -32,6 +32,7 @@ def settings():
         if key in stored:
             result[key] = stored[key]
     result['notification_kinds'].update(stored.get('notification_kinds', {}))
+    result['ai_budget'] = {'monthly_tokens': None, **stored.get('ai_budget', {})}
     return result
 
 
@@ -111,6 +112,12 @@ def update_settings(raw):
         if not isinstance(kinds, dict) or any(k not in NOTIFICATION_KINDS or not isinstance(v, bool) for k, v in kinds.items()):
             raise ValueError('Unknown notification type.')
         changes['notification_kinds'] = {**settings()['notification_kinds'], **kinds}
+    if 'ai_budget' in raw:
+        budget = raw['ai_budget']
+        tokens = budget.get('monthly_tokens') if isinstance(budget, dict) else 'bad'
+        if tokens is not None and (not isinstance(tokens, int) or isinstance(tokens, bool) or not 1000 <= tokens <= 100_000_000):
+            raise ValueError('The monthly AI budget is a number of tokens from 1,000 to 100,000,000, or empty for no budget.')
+        changes['ai_budget'] = {'monthly_tokens': tokens}
     for key, value in changes.items():
         Setting.objects.update_or_create(key=key, defaults={'value': value})
     return settings()
