@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'meetings',
     'notes',
     'film',
+    'boards',
 ]
 
 MIDDLEWARE = [

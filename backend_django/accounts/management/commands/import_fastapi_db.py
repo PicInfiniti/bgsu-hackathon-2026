@@ -21,7 +21,6 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 PREFIX = 'enc:v1:'
-REUSED_TABLES = ['strategy_boards']
 
 
 class Command(BaseCommand):
@@ -60,23 +59,7 @@ class Command(BaseCommand):
         src.row_factory = sqlite3.Row
         tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 
-        from features.bridge import legacy, legacy_db_path
-        legacy()  # make sure the reused tables exist in the target
-        target = sqlite3.connect(legacy_db_path())
         counts = {}
-        with target:
-            target.execute('PRAGMA foreign_keys = OFF')
-            for table in REUSED_TABLES:
-                if table not in tables:
-                    continue
-                cols_src = [r[1] for r in src.execute(f'PRAGMA table_info({table})')]
-                cols_dst = [r[1] for r in target.execute(f'PRAGMA table_info({table})')]
-                cols = [c for c in cols_src if c in cols_dst]
-                rows = src.execute(f'SELECT {", ".join(cols)} FROM {table}').fetchall()
-                target.execute(f'DELETE FROM {table}')
-                target.executemany(f'INSERT INTO {table} ({", ".join(cols)}) VALUES ({", ".join("?" * len(cols))})',
-                                   [tuple(recrypt(v) for v in row) for row in rows])
-                counts[table] = len(rows)
 
         from accounts.models import Invite, Team, User, email_key
         from chat.models import Block, Chat, Member, Message, Report
@@ -184,6 +167,13 @@ class Command(BaseCommand):
                 for r in src.execute('SELECT * FROM notifications'):
                     Notification.objects.create(id=r['id'], key=r['key'], kind=r['kind'], text=r['text'] or '', link=r['link'] or '',
                                                 created_at=r['created_at'] or '', read_at=r['read_at'])
+            if 'strategy_boards' in tables:  # strategy boards (Django model)
+                from boards.models import Board
+                Board.objects.all().delete()
+                for r in src.execute('SELECT id, body, revision FROM strategy_boards'):
+                    body = json.loads(plain(r['body']))
+                    Board.objects.create(id=r['id'], body=body, revision=r['revision'], updated_at=body.get('updated_at') or '')
+                counts['strategy boards'] = Board.objects.count()
             if 'films' in tables:  # the film room (Django models)
                 import_film(src, tables, plain)
                 from film.models import Film
@@ -230,7 +220,7 @@ class Command(BaseCommand):
         from roster import service as roster_service
         roster_service.apply()
         if opts['files']:
-            dest = legacy_db_path().with_name(legacy_db_path().stem + '_files')
+            dest = Path(settings.NOTE_FILES_DIR)
             shutil.copytree(opts['files'], dest, dirs_exist_ok=True)
             counts['note files folder'] = 1
         shutil.rmtree(tmp.parent, ignore_errors=True)

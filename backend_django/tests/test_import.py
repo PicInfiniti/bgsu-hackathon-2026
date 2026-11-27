@@ -36,6 +36,9 @@ def fastapi_db():
     old = OldFilmRoom(path, Path(tempfile.mkdtemp()))
     f = old.create_film({'title': 'Imported film', 'source_type': 'link', 'url': 'https://youtu.be/dQw4w9WgXcQ', 'film_date': '2026-11-20', 'kind': 'game'}, {'p03'})
     old.create_film_note(f['id'], {'t_seconds': 4, 'text': 'Imported film note', 'player_ids': ['p03']}, {'p03'})
+    from backend import strategy as old_strategy
+    from tests_support import board_sample
+    old_strategy.save_board(Store(path), {**board_sample(), 'title': 'Imported board'})
     Roster(Path(tempfile.mkdtemp()) / 'reset.sqlite3')  # leave the shared roster list as it was
     return path, DEMO_PASSWORD
 
@@ -77,5 +80,7 @@ def test_import_moves_accounts_links_shares_notes_and_chats_without_changing_the
     from django.conf import settings as dj
     from film.room import FilmRoom
     assert [n['text'] for n in FilmRoom(dj.FILM_DIR).film_notes(player_id='p03')] == ['Imported film note']
+    from boards import service as board_service
+    assert [b['title'] for b in board_service.list_boards()] == ['Imported board']
     coach = User.objects.get(email_key=email_key('coach.demo@bgsu.edu'))
     assert chat_service.open_direct(coach, jordan.id)['id'] in {c['id'] for c in chat_service.chats(jordan)}  # same 1-on-1, not a new one

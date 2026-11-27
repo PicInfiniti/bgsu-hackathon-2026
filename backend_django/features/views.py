@@ -6,7 +6,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from accounts.permissions import IsCoach, IsLinkedPlayer
-from backend import strategy
+from boards import service as board_service
 from backend.core import DEMO
 from backend.extraction import applies_to
 from backend.extraction_schema import SENSITIVE_TOPICS
@@ -109,7 +109,7 @@ def films(request):
 @permission_classes([IsLinkedPlayer])
 def boards(request):
     allowed = Share.shared_with('strategy', request.user.player_id)
-    return Response([b for b in strategy.list_boards(legacy().store) if b['id'] in allowed])
+    return Response([b for b in board_service.list_boards() if b['id'] in allowed])
 
 
 @api_view(['GET'])
@@ -117,7 +117,7 @@ def boards(request):
 def board(request, board_id):
     if board_id not in Share.shared_with('strategy', request.user.player_id):
         return Response({'detail': 'Board not found.'}, status=404)
-    return Response(strategy.get_board(legacy().store, board_id))
+    return Response(board_service.get_board(board_id))
 
 
 # --- coach: what is shared ------------------------------------------------
@@ -131,14 +131,14 @@ def team_shares(request):
     main = legacy()
     return Response({'film': _shares('film'), 'strategy': _shares('strategy'),
                      'films': [{'id': str(f['id']), 'title': f['title'], 'date': f.get('film_date')} for f in main.film_room.list_films()],
-                     'boards': [{'id': b['id'], 'title': b['title'], 'date': b.get('date')} for b in strategy.list_boards(main.store)]})
+                     'boards': [{'id': b['id'], 'title': b['title'], 'date': b.get('date')} for b in board_service.list_boards()]})
 
 
 @api_view(['PUT'])
 @permission_classes([IsCoach])
 def share(request, kind, item_id):
     main = legacy()
-    known = {'film': lambda: {str(f['id']) for f in main.film_room.list_films()}, 'strategy': lambda: {b['id'] for b in strategy.list_boards(main.store)}}
+    known = {'film': lambda: {str(f['id']) for f in main.film_room.list_films()}, 'strategy': lambda: {b['id'] for b in board_service.list_boards()}}
     if kind not in known:
         return Response({'detail': 'Unknown item type.'}, status=422)
     if item_id not in known[kind]():

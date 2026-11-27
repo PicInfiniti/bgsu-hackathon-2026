@@ -67,7 +67,8 @@ def test_players_are_kept_to_their_own_pages():
 def test_only_shared_boards_reach_players():
     from features.bridge import legacy
     from tests_support import board_sample
-    board = strategy.save_board(legacy().store, board_sample())
+    from boards import service as board_service
+    board = board_service.save_board(board_sample())
     coach, jordan = signed_in('coach'), signed_in('jordan')
     assert jordan.get('/api/me/strategy').json() == []
     assert coach.put(f"/api/team/shares/strategy/{board['id']}", json.dumps({'audience': ['p02']}), content_type='application/json').status_code == 200

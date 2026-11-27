@@ -29,7 +29,7 @@ def attachment_for(user, raw):
         return None, None
     if not isinstance(raw, dict) or raw.get('kind') not in ('film', 'strategy'):
         return None, Response({'detail': 'Share a film or a strategy board.'}, status=422)
-    from backend import strategy
+    from boards import service as board_service
     from features.bridge import legacy
     from features.models import Share
     item_id = str(raw.get('id'))
@@ -39,7 +39,7 @@ def attachment_for(user, raw):
     if raw['kind'] == 'film':
         found = next((f for f in main.film_room.list_films() if str(f['id']) == item_id), None)
     else:
-        found = next((b for b in strategy.list_boards(main.store) if b['id'] == item_id), None)
+        found = next((b for b in board_service.list_boards() if b['id'] == item_id), None)
     if not found:
         return None, Response({'detail': 'That item no longer exists.'}, status=404)
     return {'kind': raw['kind'], 'id': item_id, 'title': found['title']}, None
@@ -166,12 +166,12 @@ def block(request, user_id):
 
 @api_view(['GET'])
 def shareable(request):
-    from backend import strategy
+    from boards import service as board_service
     from features.bridge import legacy
     from features.models import Share
     main, me = legacy(), request.user
     films = [{'kind': 'film', 'id': str(f['id']), 'title': f['title']} for f in main.film_room.list_films()]
-    boards = [{'kind': 'strategy', 'id': b['id'], 'title': b['title']} for b in strategy.list_boards(main.store)]
+    boards = [{'kind': 'strategy', 'id': b['id'], 'title': b['title']} for b in board_service.list_boards()]
     if me.role != 'coach':
         films = [f for f in films if f['id'] in Share.shared_with('film', me.player_id)]
         boards = [b for b in boards if b['id'] in Share.shared_with('strategy', me.player_id)]

@@ -25,7 +25,7 @@ Legend: **Native** = Django models/views · **Bridge** = Django routes to the re
 | Roster / players (add, edit, inactive, next season) | ✅ | ✅ | **Native** `roster.Player` model + DRF views; encrypted names/photo | ✅ test_roster + import |
 | Player development / status | ✅ | ✅ | **Native** views | ✅ test_schedule |
 | Film room: films, uploads + range streaming, clips, cut-ups, notes (encrypted), grades, summaries, drawings, skill checks, film packs | ✅ | ✅ | **Native** `film` models + DRF views | ✅ test_film + import |
-| Strategy boards | ✅ | ✅ | Bridge | ✅ reused tests |
+| Strategy boards (revisions, conflict check, sharing) | ✅ | ✅ | **Native** `boards` model (encrypted) + DRF views | ✅ test_boards + import |
 | Ask Aivana, recommendations, preparation brief (streamed) | ✅ | ✅ | Bridge (streaming passes through Django) | ✅ reused tests + SSE test |
 | Aivana privacy: pseudonymize, Private mode ON | ✅ | ✅ | Bridge (same code) | ✅ reused tests |
 | ICA voice separation | ✅ | ✅ | Bridge | ✅ reused tests |
