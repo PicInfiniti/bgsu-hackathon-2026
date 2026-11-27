@@ -1,10 +1,12 @@
 # FastAPI → Django parity checklist
 
-Option 1 (step by step), chosen by Salma on Nov 25, 2026. Django serves **every** address. Each area is first served through
-the bridge (`backend_django/features/bridge.py`: Django does sign-in, CSRF, access rules and headers, then runs the tested route
-code from `backend/`). After that, the area is rewritten as native Django models and views, one at a time, and removed from the bridge.
+Option 1 (step by step), chosen by Salma on Nov 25, 2026. Every area was first served through a temporary bridge, then
+rewritten as Django models and Django views one at a time. **The bridge is gone (Nov 27): every route is a Django view on
+Django models, and the Django version runs without FastAPI installed.** The plain-Python logic modules in `backend/`
+(validation, extraction, Aivana client and privacy, dates, grade maths, ICA) are still imported: they contain no web
+framework and no storage the Django version uses.
 
-Legend: **Native** = Django models/views · **Bridge** = Django routes to the reused, tested code · **—** = not yet.
+Legend: **Native** = Django models/views.
 
 | Area | FastAPI | Django | How it's served | Tested in Django |
 |---|---|---|---|---|
@@ -35,5 +37,7 @@ Legend: **Native** = Django models/views · **Bridge** = Django routes to the re
 | Importing the FastAPI database | — | ✅ | `manage.py import_fastapi_db` (reads a copy; passwords keep working, become Argon2) | ✅ test_import + real run on Salma's data (copy) |
 | Native Django models for meetings, notes, film, strategy, roster | — | — | Phase D2+, one area at a time | — |
 
-Database: SQLite now. The reused tables are created by migration `features/0002_reused_tables`; PostgreSQL becomes possible
-once every area is a native Django model (settings already read `DATABASE_URL`).
+| Native Django models for every area | — | ✅ | 10 Django apps, real migrations, data moved from the old tables | ✅ 52 Django tests |
+
+Database: SQLite now; PostgreSQL-ready (`DATABASE_URL`, `requirements-postgres.txt`, id counters reset after import).
+No PostgreSQL server was available on this computer, so it was not run on PostgreSQL yet.
