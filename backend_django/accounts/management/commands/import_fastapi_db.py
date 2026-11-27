@@ -217,6 +217,15 @@ class Command(BaseCommand):
                                               created_at=r['created_at'], resolved=bool(r['resolved']))
                 counts['chats'], counts['chat messages'] = len(chat_map), len(msg_map)
         src.close()
+        # Rows were copied with their old ids: on PostgreSQL the id counters must move past them (SQLite needs nothing).
+        from django.apps import apps as django_apps
+        from django.core.management.color import no_style
+        from django.db import connection
+        statements = connection.ops.sequence_reset_sql(no_style(), django_apps.get_models())
+        if statements:
+            with connection.cursor() as cur:
+                for sql in statements:
+                    cur.execute(sql)
         from roster import service as roster_service
         roster_service.apply()
         if opts['files']:

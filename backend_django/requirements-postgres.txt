@@ -1,0 +1,2 @@
+# Only needed to run the Django version on PostgreSQL (set DATABASE_URL=postgres://user:pass@host:5432/falcon)
+psycopg[binary]>=3.2
