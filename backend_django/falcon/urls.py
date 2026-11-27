@@ -5,6 +5,7 @@ from accounts.admin import coach_admin
 
 urlpatterns = [
     path('admin/', coach_admin.urls),
+    path('', include('ai.urls')),  # before notes: /api/notes/transcribe is not a note id
     path('', include('accounts.urls')),
     path('', include('features.native_urls')),
     path('', include('chat.urls')),

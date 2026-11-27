@@ -20,7 +20,7 @@ Legend: **Native** = Django models/views · **Bridge** = Django routes to the re
 | Sharing film / boards (coach) | ✅ | ✅ | Native `Share` model | ✅ |
 | Meetings, extraction drafts, coach approval, review log, homework | ✅ | ✅ | **Native** `meetings` models (encrypted documents) + DRF views | ✅ test_meetings_notes + import |
 | Notes, folders, versions, pen strokes, photo/ink files, settings, bell | ✅ | ✅ | **Native** `notes` models (encrypted) + DRF views | ✅ test_meetings_notes + import |
-| Photo-to-text, transcript clean-up, note recap (AI) | ✅ | ✅ | Bridge (moves with areas 6–7) | ✅ reused tests |
+| Note media: photo/pen files, photo-to-text, transcript clean-up | ✅ | ✅ | **Native** views (files in `NOTE_FILES_DIR`) | ✅ test_ai + test_meetings_notes |
 | Schedule: events, repeats, .ics export, search, checklist, who played | ✅ | ✅ | **Native** `schedule` models + DRF views | ✅ test_schedule + import |
 | Roster / players (add, edit, inactive, next season) | ✅ | ✅ | **Native** `roster.Player` model + DRF views; encrypted names/photo | ✅ test_roster + import |
 | Player development / status | ✅ | ✅ | **Native** views | ✅ test_schedule |

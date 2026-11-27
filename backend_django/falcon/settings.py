@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'notes',
     'film',
     'boards',
+    'ai',
 ]
 
 MIDDLEWARE = [
