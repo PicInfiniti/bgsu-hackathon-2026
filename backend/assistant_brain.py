@@ -6,6 +6,7 @@ import re
 from datetime import date, datetime, timedelta
 
 from . import coach_logic as logic
+from .extraction_schema import SENSITIVE_TOPICS
 
 PRONOUN = re.compile(r"\b(he|him|his|he's|this player|that player|the player|this guy|that guy)\b", re.I)
 TEAM_WORDS = re.compile(r'\b(team|everyone|everybody|all players|whole roster|receivers|wrs?|dbs?|defensive backs|offensive line|o-?line|linebackers|qbs?|quarterbacks|running backs|rbs?|position room)\b', re.I)
@@ -82,8 +83,8 @@ def gather(meetings, film_notes, skill_checks, players, player_ids, today, skill
         if m.get('approved') is not True:
             continue  # unapproved drafts never count as facts
         for item in m['items']:
-            if item.get('sensitive'):
-                continue
+            if item.get('sensitive') or item.get('topic') in SENSITIVE_TOPICS:
+                continue  # same rule as the player portal and preparation: health and insurance records never go to Ask
             targets = [item['player_id']] if item.get('player_id') else item.get('player_ids') or []
             if wanted and not wanted & set(targets):
                 continue

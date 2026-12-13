@@ -24,3 +24,14 @@ def test_wrong_invite_codes_are_limited_per_address():
     codes = [c.post('/api/auth/join', body, content_type='application/json').status_code for _ in range(11)]
     assert codes[:10] == [404] * 10 and codes[10] == 429
     cache.clear()
+
+
+def test_ask_never_reads_records_with_a_sensitive_topic_even_without_the_flag():
+    from backend import assistant_brain
+    meetings = [{'id': 'm1', 'date': '2026-11-20', 'approved': True, 'title': 'Check-in', 'attendees': ['p02'], 'items': [
+        {'id': 'a', 'player_id': 'p02', 'kind': 'observation', 'topic': 'Health & Injury Follow-up', 'text': 'Ankle sore', 'quote': 'Ankle sore'},
+        {'id': 'b', 'player_id': 'p02', 'kind': 'praise', 'topic': 'Practice', 'text': 'Good routes', 'quote': 'Good routes'}]}]
+    from datetime import date
+    players = [{'id': 'p02', 'name': 'Jordan Ellis', 'number': 2, 'position': 'WR'}]
+    texts = str(assistant_brain.gather(meetings, [], [], players, ['p02'], date(2026, 11, 21)))
+    assert 'Good routes' in texts and 'Ankle sore' not in texts
