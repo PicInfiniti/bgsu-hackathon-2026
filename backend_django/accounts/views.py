@@ -4,6 +4,7 @@ import os
 
 from axes.handlers.proxy import AxesProxyHandler
 from django.contrib.auth import authenticate, login, logout
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
@@ -17,6 +18,7 @@ from .models import TOUR_STATES, TOURS_BY_ROLE, Invite, User, email_key
 from . import demo
 from .permissions import IsCoach
 
+JOIN_TRIES, JOIN_WINDOW = 10, 15 * 60   # wrong invite codes allowed per address, per 15 minutes
 DEMO_ALIAS = {'coach': 'coach.demo@bgsu.edu', 'player': 'jordan.demo@bgsu.edu'}
 
 
@@ -114,8 +116,12 @@ def login_view(request):
 def join_view(request):
     data = body(request) or {}
     code = (data.get('code') or '').strip().upper() if isinstance(data.get('code'), str) else ''
+    tries_key = 'join-tries:' + (request.META.get('REMOTE_ADDR') or '?')
+    if cache.get(tries_key, 0) >= JOIN_TRIES:
+        return detail('Too many wrong invite codes. Wait 15 minutes, then try again.', 429)
     invite = Invite.objects.filter(code=code).first()
     if invite is None:
+        cache.set(tries_key, cache.get(tries_key, 0) + 1, JOIN_WINDOW)  # invite codes cannot be guessed by trying many
         return detail('This invite code is not valid. Ask your coach for a new one.', 404)
     if invite.state != 'open':
         return detail(f'This invite code is {invite.state}. Ask your coach for a new one.', 410)
@@ -128,7 +134,8 @@ def join_view(request):
         return detail('This player already has an account. Ask your coach for help.', 409)
     try:
         with transaction.atomic():
-            user = User.objects.create_user(email, password, 'player', invite.player_id, data.get('name') or '', invite.team)
+            name = data.get('name') if isinstance(data.get('name'), str) else ''
+            user = User.objects.create_user(email, password, 'player', invite.player_id, name.strip()[:100], invite.team)
             invite.used_by = user
             invite.save(update_fields=['used_by'])
     except IntegrityError:

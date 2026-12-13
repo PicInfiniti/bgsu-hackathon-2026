@@ -30,7 +30,7 @@ export function renderLogin(root, { signup = false } = {}) {
           <div class="demo-choices"><button type="button" class="login-submit" data-demo="coach">View as coach</button><button type="button" class="login-submit secondary" data-demo="player">View as player</button></div>
           <p class="login-error" role="alert" hidden></p>
           <div class="login-info"><p>Everything here is made up and resets every night. AI features, uploads, deleting, invites and calls are turned off in this demo.</p></div>
-          <div class="demo-credit"><img src="${EVENT_LOGO}" alt="" onerror="this.remove()"><p>${esc(DEMO_CREDIT)}</p></div>`
+          <div class="demo-credit"><img src="${EVENT_LOGO}" alt="" data-hide-if-missing><p>${esc(DEMO_CREDIT)}</p></div>`
         : `<h1>Welcome back</h1><p class="login-sub">From the film room to the next practice.</p>
         <div class="role-toggle" role="radiogroup" aria-label="Sign in as">
           <button type="button" role="radio" data-role="coach">I'm a Coach</button><button type="button" role="radio" data-role="player">I'm a Player</button>
@@ -49,8 +49,10 @@ export function renderLogin(root, { signup = false } = {}) {
       </div>
       <footer class="login-foot">${DEMO ? '<span>Online demo · team picInfiniti · not an official BGSU product</span>' : '<span>New coach? <a href="/signup">Create a team</a></span>'}<span>🔒 Encrypted. Never shared with AI.</span></footer>
     </main>
-    <aside class="login-photo" aria-hidden="true"><img src="${PHOTO}" alt="" onerror="this.remove()"></aside>
+    <aside class="login-photo" aria-hidden="true"><img src="${PHOTO}" alt="" data-hide-if-missing></aside>
   </div>`;
+  // A missing optional image (event logo, photo) is removed; no inline handlers, so the page security policy can forbid them.
+  root.querySelectorAll('img[data-hide-if-missing]').forEach(img => { img.addEventListener('error', () => img.remove(), { once: true }); if (img.complete && !img.naturalWidth) img.remove(); });
   if (signup) return;
   const $ = (s) => root.querySelector(s);
   if (DEMO) {
