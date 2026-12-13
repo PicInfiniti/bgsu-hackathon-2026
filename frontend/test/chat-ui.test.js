@@ -26,3 +26,21 @@ test('call tiles use 1, 2 or 3 columns', async () => {
   const { gridColumns } = await import('../src/calls.js');
   assert.deepEqual([1, 2, 3, 4, 5, 6].map(gridColumns), [1, 2, 2, 2, 3, 3]);
 });
+
+test('people picker: search by name or role; one person is a 1-on-1, several a group, and in a group it adds', async () => {
+  const { filterPeople, pickerAction, PICKER_LABEL } = await import('../src/chat-ui.js');
+  const people = [
+    { id: 1, name: 'Demo Coach', role: 'coach', detail: 'Coach', has_account: true },
+    { id: 2, name: 'Jordan Ellis', role: 'player', detail: 'Player · #2 WR', has_account: true },
+    { id: null, player_id: 'p09', name: 'Sam Rivera', role: 'player', detail: 'Player · #9 QB', has_account: false, can_invite: true },
+  ];
+  assert.deepEqual(filterPeople(people, 'coach').map(p => p.name), ['Demo Coach']);
+  assert.deepEqual(filterPeople(people, ' wr ').map(p => p.name), ['Jordan Ellis']);
+  assert.deepEqual(filterPeople(people, 'sam').map(p => p.player_id), ['p09']);
+  assert.equal(filterPeople(people, '').length, 3);
+  assert.equal(pickerAction('new', 0), null);
+  assert.equal(pickerAction('new', 1), 'direct');
+  assert.equal(pickerAction('new', 3), 'group');
+  assert.equal(pickerAction('add', 1), 'add');
+  assert.equal(PICKER_LABEL.group, 'Create group');
+});

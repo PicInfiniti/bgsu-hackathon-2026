@@ -1,13 +1,31 @@
 // Guided tours: a small popover next to the highlighted part of the page. No dark overlay,
-// the page stays usable. Close ends the whole tour. Finished or closed tours are remembered in Settings.
+// the page stays usable. Close ends the whole tour. Finished or closed tours are remembered on the account
+// (POST /api/auth/tour), so each person sees the first-sign-in tour once, on any computer. Replay from Settings.
 const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const TOURS = {
-  welcome: [
-    { target: 'nav[aria-label="Main navigation"]', title: 'Your pages', text: 'Home, Schedule, Coach\'s notebook, Film room, Players and Homework. Everything is saved on this computer.' },
+  // Coach: shown once at first sign-in (ported from the main branch's welcome tour, pointed at the Django pages).
+  coach: [
+    { target: 'nav[aria-label="Main navigation"]', title: 'Your coaching workspace', text: 'Notes, the team calendar, chat, film and strategy live together here. Everything stays with your team.' },
     { target: '#new-note', title: 'Write a note', text: 'Type, draw with a pen, add a photo or talk. Notes go in a notebook and, if you like, in one of your folders.' },
+    { target: 'nav [data-view="meetings"]', title: 'Player meetings and homework', text: 'Write down a conversation, then check every piece of homework before it enters the player\'s history.' },
+    { target: 'nav [data-view="schedule"]', title: 'Team calendar', text: 'Practices, games, film and lifts by day, week or month. Players see the team calendar on their side.' },
+    { target: 'nav [data-view="chat"]', title: 'Team chat', text: 'Message a player, a coach or a group. "New chat" lists everyone on your team; roster players without an account can be invited.' },
+    { target: 'nav [data-view="film"]', title: 'Film room', text: 'Add film, write notes at a time, mark clips and share a film pack with a player.' },
+    { target: 'nav [data-view="strategy"]', title: 'Strategy boards', text: 'Draw plays with your roster, save the board and share it with players to view.' },
     { target: '#open-ask', title: 'Ask Aivana', text: 'Ask about a player, a note or the week. Answers link to your saved notes, and nothing is saved without your OK.' },
-    { target: '#profile-button', title: 'Settings and help', text: 'Your profile, Settings, and Help & Q&A, where you can replay this tour or email support.' },
+    { target: '#profile-button', title: 'Settings', text: 'Your profile and Settings. Replay this tour from Settings at any time.' },
+  ],
+  // Player: shown once at a player's first sign-in.
+  player: [
+    { target: 'nav[aria-label="Player pages"]', title: 'Your player page', text: 'Everything your coach shares with you, plus your own private notes.' },
+    { target: 'nav [data-page="homework"]', title: 'My homework', text: 'Homework your coach gave you, with what is late or due soon. Your coach marks it done after you talk about it.' },
+    { target: 'nav [data-page="calendar"]', title: 'Calendar', text: 'Team practices, games, film and lifts for the next 6 weeks.' },
+    { target: 'nav [data-page="notes"]', title: 'My notes', text: 'Private notes for yourself. Your coach can\'t read them, and they are never sent to AI.' },
+    { target: 'nav [data-page="chat"]', title: 'Chat', text: 'Message your coaches and teammates. "New chat" lists only people on your team; you can start a group too.' },
+    { target: 'nav [data-page="film"]', title: 'Film', text: 'Film your coach shared with you, ready to watch.' },
+    { target: 'nav [data-page="strategy"]', title: 'Strategy', text: 'Plays and boards your coach shared with you, view only.' },
+    { target: 'nav [data-page="settings"]', title: 'Settings', text: 'Replay this tour from Settings at any time.' },
   ],
   film: [
     { target: '[data-add-film]', title: 'Add video', text: 'Upload a file or paste a YouTube, Hudl, Vimeo or Google Drive link.' },
@@ -32,7 +50,14 @@ export function step(state, action, total) {
   return state;
 }
 
-export const shouldStart = (settings, id) => !settings?.tours?.[id];
+export const shouldStart = (account, id) => Boolean(TOURS[id]) && !account?.tours?.[id];
+/** The first-sign-in tour for this account's role. */
+export const welcomeTourFor = (role) => (role === 'player' ? 'player' : 'coach');
+/** Save on the account that the tour was finished or closed (state null = forget it, for Replay). */
+export async function rememberTour(id, state, post = (body) => fetch('/api/auth/tour', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) })) {
+  const res = await post({ id, state });
+  return res?.ok ? (await res.json()).tours : null;
+}
 
 let active = null;
 
@@ -70,9 +95,10 @@ export function startTour(id, { onEnd } = {}) {
     if (state.ended) finish(state.ended); else place();
   });
   const onKey = (e) => { if (e.key === 'Escape') finish('dismissed'); };
+  const previousFocus = document.activeElement;
   const onResize = () => place();
   document.addEventListener('keydown', onKey); window.addEventListener('resize', onResize);
-  active = () => { marked?.classList.remove('tour-target'); pop.remove(); document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); };
+  active = () => { marked?.classList.remove('tour-target'); pop.remove(); document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true }); };
   place();
   pop.querySelector('[data-tour="next"]').focus({ preventScroll: true });
 }

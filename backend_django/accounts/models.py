@@ -15,6 +15,9 @@ from django.utils import timezone
 from .fields import EncryptedTextField
 
 ROLES = (('coach', 'Coach'), ('player', 'Player'))
+# Guided tours each role can see; finished or closed is remembered on the account (not on the computer).
+TOURS_BY_ROLE = {'coach': ('coach', 'film', 'playboard'), 'player': ('player',)}
+TOUR_STATES = ('done', 'dismissed')
 INVITE_DAYS = 14
 CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
@@ -58,6 +61,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False, help_text='May open the admin (coaches only)')
     date_joined = models.DateTimeField(default=timezone.now)
+    tours = models.JSONField(default=dict, blank=True, help_text='Guided tours this account finished or closed, e.g. {"coach": "done"}')
 
     objects = UserManager()
     USERNAME_FIELD = 'email_key'
@@ -71,7 +75,8 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def public(self):
         return {'id': self.id, 'email': self.email, 'name': self.name or None, 'role': self.role, 'player_id': self.player_id,
-                'team_id': self.team_id, 'active': self.is_active}
+                'team_id': self.team_id, 'active': self.is_active,
+                'tours': dict(self.tours or {})}
 
 
 class Invite(models.Model):

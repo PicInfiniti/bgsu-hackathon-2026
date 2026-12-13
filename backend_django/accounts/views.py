@@ -14,7 +14,7 @@ from rest_framework.response import Response
 
 from backend.core import DEMO
 
-from .models import Invite, User, email_key
+from .models import TOUR_STATES, TOURS_BY_ROLE, Invite, User, email_key
 from .permissions import IsCoach
 
 DEMO_ALIAS = {'coach': 'coach.demo@bgsu.edu', 'player': 'jordan.demo@bgsu.edu'}
@@ -126,6 +126,25 @@ def me_view(request):
     if not request.user.is_authenticated:
         return detail('Please sign in.', 401)
     return JsonResponse({'user': request.user.public()})
+
+
+@require_POST
+@csrf_protect
+def tour_view(request):
+    """Remember that this account finished or closed a guided tour; state null forgets it (Replay tour)."""
+    if not request.user.is_authenticated:
+        return detail('Please sign in.', 401)
+    data = body(request)
+    if not isinstance(data, dict) or data.get('id') not in TOURS_BY_ROLE.get(request.user.role, ()) or data.get('state') not in (*TOUR_STATES, None):
+        return detail('Unknown tour.', 422)
+    tours = dict(request.user.tours or {})
+    if data['state'] is None:
+        tours.pop(data['id'], None)
+    else:
+        tours[data['id']] = data['state']
+    request.user.tours = tours
+    request.user.save(update_fields=['tours'])
+    return JsonResponse({'tours': tours})
 
 
 # --- Team & invites (coach) -------------------------------------------------

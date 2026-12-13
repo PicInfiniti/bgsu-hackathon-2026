@@ -88,15 +88,16 @@ test('support email: fixed recipients and subject, blank template, never app dat
 });
 
 test('tours: Back, Next, Close ends everything; finished or closed tours do not start again', () => {
-  assert.equal(TOURS.welcome.length, 4); assert.equal(TOURS.film.length, 5); assert.ok(TOURS.playboard.length >= 3);
+  assert.ok(TOURS.coach.length >= 8); assert.ok(TOURS.player.length >= 7); assert.equal(TOURS.film.length, 5); assert.ok(TOURS.playboard.length >= 3);
   let s = { index: 0 };
   s = step(s, 'back', 4); assert.equal(s.index, 0);
   s = step(step(s, 'next', 4), 'next', 4); assert.equal(s.index, 2);
   assert.equal(step(s, 'close', 4).ended, 'dismissed');
   assert.equal(step({ index: 3 }, 'next', 4).ended, 'done');
-  assert.equal(shouldStart({ tours: {} }, 'welcome'), true);
-  assert.equal(shouldStart({ tours: { welcome: 'dismissed' } }, 'welcome'), false);
-  assert.equal(shouldStart({ tours: { welcome: 'done' } }, 'film'), true);
+  assert.equal(shouldStart({ tours: {} }, 'coach'), true);
+  assert.equal(shouldStart({ tours: { coach: 'dismissed' } }, 'coach'), false);
+  assert.equal(shouldStart({ tours: { coach: 'done' } }, 'film'), true);
+  assert.equal(shouldStart({ tours: {} }, 'nope'), false);
 });
 
 test('who played: active players of the game audience, grouped by room', () => {

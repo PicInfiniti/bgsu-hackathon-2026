@@ -32,7 +32,7 @@ export function usageCard(u) {
     <p class="muted">${esc(u.source)} ${esc(u.balance_note)}${u.private_mode ? ' Private mode is on, so AI features use 0 tokens right now.' : ''}</p>`;
 }
 
-export function renderSettings(root, { getSettings, saveSettings, notify, onChanged }) {
+export function renderSettings(root, { getSettings, saveSettings, notify, onChanged, replayTour }) {
   const s = getSettings();
   const b = s.ai_budget || {};
   const p = s.profile || {}, team = s.team || {}, season = s.season || { start: '08-01', end: '01-31' }, cal = s.calendar || {}, privacy = s.privacy || {};
@@ -66,7 +66,10 @@ export function renderSettings(root, { getSettings, saveSettings, notify, onChan
       <label data-for-mode="total" ${b.mode !== 'total' ? 'hidden' : ''}>Total allowance (tokens)<input name="total_tokens" type="number" min="1000" max="1000000000" step="1000" value="${esc(b.total_tokens ?? '')}" placeholder="for example 1000000"></label>
       <div class="form-row" data-for-mode="total" ${b.mode !== 'total' ? 'hidden' : ''}><label>Counting from<input name="start_date" type="date" value="${esc(b.start_date ?? '')}"></label><label>Already used before then<input name="already_used" type="number" min="0" max="1000000000" value="${esc(b.already_used || '')}" placeholder="from the Billing page"></label></div>
       <p class="muted">Aivana gives each student 1M free tokens but doesn't tell apps the balance. Copy "used" from its Billing page once so the count lines up. Leave a number empty for none.</p><button class="primary compact" type="submit">Save budget</button></form>
+    <section class="panel settings-card"><h3>Guided tour</h3><p class="muted">The tour you saw at your first sign-in: notes, calendar, chat, film and strategy. It is remembered on your account, so it only starts by itself once.</p>
+      <button class="secondary compact" type="button" data-replay-tour>Replay tour</button></section>
   </div>`;
+  root.querySelector('[data-replay-tour]')?.addEventListener('click', () => replayTour?.());
   fetch('/api/ai-usage', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(u => {
     const box = root.querySelector('[data-usage]');
     if (box) box.innerHTML = u ? usageCard(u) : '<p class="muted">AI usage is not available.</p>';
@@ -95,7 +98,7 @@ export function renderSettings(root, { getSettings, saveSettings, notify, onChan
       }
       notify('Settings saved.');
       onChanged?.();
-      renderSettings(root, { getSettings, saveSettings, notify, onChanged });
+      renderSettings(root, { getSettings, saveSettings, notify, onChanged, replayTour });
     } catch (error) { notify(error.message, true); }
   };
 }

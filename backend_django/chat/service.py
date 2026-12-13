@@ -39,9 +39,50 @@ def blocks_between(a, b):
     return Block.objects.filter(Q(user_id=a, blocked_id=b) | Q(user_id=b, blocked_id=a)).exists()
 
 
+def _roster():
+    from backend.core import DEMO
+    return {p['id']: p for p in DEMO['players']}
+
+
+def _detail(user, roster):
+    if user.role == 'coach':
+        return 'Coach'
+    p = roster.get(user.player_id)
+    return f"Player · #{p['number']} {p.get('position') or ''}".strip() if p else 'Player'
+
+
 def people(me):
-    blocked = blocked_ids(me.id)
-    return [{'id': u.id, 'name': u.name or 'Team member', 'role': u.role, 'blocked': u.id in blocked} for u in team_users(me) if u.id != me.id]
+    """Everyone on my team I could chat with: coaches and players with accounts, then roster players who have no
+    account yet (a coach can invite them with the existing invite codes; nobody can message them until they join)."""
+    blocked, roster = blocked_ids(me.id), _roster()
+    users = team_users(me)
+    out = [{'id': u.id, 'name': u.name or 'Team member', 'role': u.role, 'detail': _detail(u, roster), 'blocked': u.id in blocked,
+            'has_account': True} for u in users if u.id != me.id]
+    linked = {u.player_id for u in users if u.player_id}
+    pending = {}
+    if me.role == 'coach':
+        from accounts.models import Invite
+        from django.utils import timezone
+        for inv in Invite.objects.filter(team_id=me.team_id, player_id__isnull=False, revoked=False, used_by__isnull=True,
+                                         expires_at__gt=timezone.now()).order_by('created_at'):
+            pending[inv.player_id] = inv.code
+    for pid, p in roster.items():
+        if pid in linked or p.get('active') is False:
+            continue
+        out.append({'id': None, 'player_id': pid, 'name': p['name'], 'role': 'player', 'detail': f"Player · #{p['number']} {p.get('position') or ''}".strip(),
+                    'blocked': False, 'has_account': False, 'can_invite': me.role == 'coach', 'invite_code': pending.get(pid)})
+    order = {'coach': 0, 'player': 1}
+    return sorted(out, key=lambda x: (not x['has_account'], order.get(x['role'], 2), x['name'].lower()))
+
+
+def _team_ids(me, ids):
+    """Only whole numbers of people on my team; anyone else is refused with 403 (never added quietly)."""
+    wanted = {m for m in ids or [] if isinstance(m, int) and not isinstance(m, bool)}
+    if len(wanted) != len([m for m in ids or []]):
+        raise ChatError('Choose people from your team.')
+    if not wanted <= {u.id for u in team_users(me)}:
+        raise ChatError('You can only add people on your team.', 403)
+    return wanted
 
 
 def block(me, other_id, on=True):
@@ -73,8 +114,10 @@ def last_id():
 
 
 def open_direct(me, other_id):
-    if other_id == me.id or other_id not in {u.id for u in team_users(me)}:
-        raise ChatError('Choose someone on your team.', 404)
+    if not isinstance(other_id, int) or isinstance(other_id, bool) or other_id == me.id:
+        raise ChatError('Choose someone on your team.')
+    if other_id not in {u.id for u in team_users(me)}:
+        raise ChatError('You can only chat with people on your team.', 403)
     if blocks_between(me.id, other_id):
         raise ChatError('You can\'t message this person.', 403)
     key = f'{min(me.id, other_id)}:{max(me.id, other_id)}'
@@ -90,10 +133,11 @@ def create_group(me, name, member_ids_):
     name = name.strip() if isinstance(name, str) else ''
     if not 1 <= len(name) <= 60:
         raise ChatError('Give the group a name (up to 60 characters).')
-    team = {u.id for u in team_users(me)}
-    members = {m for m in member_ids_ or [] if isinstance(m, int)} - {me.id}
-    if not members or not members <= team or len(members) + 1 > MAX_GROUP:
+    members = _team_ids(me, member_ids_) - {me.id}
+    if not members or len(members) + 1 > MAX_GROUP:
         raise ChatError(f'Choose 1 to {MAX_GROUP - 1} people from your team.')
+    if any(blocks_between(me.id, m) for m in members):
+        raise ChatError('You can\'t add someone you blocked or who blocked you.', 403)
     with transaction.atomic():
         chat = Chat.objects.create(kind='group', name=name, created_by=me)
         Member.objects.create(chat=chat, user_id=me.id, owner=True)
@@ -102,12 +146,17 @@ def create_group(me, name, member_ids_):
 
 
 def add_members(me, chat_id, member_ids_):
+    """Any member of a group can add people from the same team (not from another team, not someone blocked)."""
     mine = membership(chat_id, me.id)
-    if mine.chat.kind != 'group' or not mine.owner:
-        raise ChatError('Only the group owner can add people.', 403)
-    new = {m for m in member_ids_ or [] if isinstance(m, int)} & {u.id for u in team_users(me)}
+    if mine.chat.kind != 'group':
+        raise ChatError('Start a group to chat with more people.', 422)
+    new = _team_ids(me, member_ids_) - set(member_ids(chat_id))
     if not new:
-        raise ChatError('Choose people from your team.')
+        raise ChatError('Choose people from your team who are not in this group yet.')
+    if len(new) + len(member_ids(chat_id)) > MAX_GROUP:
+        raise ChatError(f'A group can have up to {MAX_GROUP} people.')
+    if any(blocks_between(me.id, m) for m in new):
+        raise ChatError('You can\'t add someone you blocked or who blocked you.', 403)
     since = last_id()  # they see messages from now on, not the old history
     for m in sorted(new):
         Member.objects.get_or_create(chat_id=chat_id, user_id=m, defaults={'since_message': since, 'last_read': since})
@@ -131,8 +180,10 @@ def remove_member(me, chat_id, user_id):
     leaving = user_id == me.id
     if mine.chat.kind != 'group':
         raise ChatError('You can\'t leave a 1-on-1 chat. Block the person instead.', 422)
-    if not leaving and not mine.owner:
-        raise ChatError('Only the group owner can remove people.', 403)
+    if not leaving and not (mine.owner or me.role == 'coach'):
+        raise ChatError('Only the person who made the group or a coach can remove people.', 403)
+    if not leaving and not Member.objects.filter(chat_id=chat_id, user_id=user_id).exists():
+        raise ChatError('That person is not in this group.', 404)
     Member.objects.filter(chat_id=chat_id, user_id=user_id).delete()
     if leaving and mine.owner:  # hand the group to the longest-standing member
         nxt = Member.objects.filter(chat_id=chat_id).order_by('since_message', 'user_id').first()
@@ -161,7 +212,8 @@ def summary(me, chat_id, name_map=None):
         att = _attachment(last)
         text = 'Message deleted' if last.deleted else (last.body or (f"Shared: {att['title']}" if att else ''))
         preview = {'text': text[:80], 'at': iso(last.created_at), 'mine': last.user_id == me.id}
-    return {'id': chat_id, 'kind': chat.kind, 'title': title, 'members': ppl, 'owner': mine.owner, 'unread': unread, 'last': preview}
+    return {'id': chat_id, 'kind': chat.kind, 'title': title, 'members': ppl, 'owner': mine.owner, 'unread': unread, 'last': preview,
+            'can_remove': chat.kind == 'group' and (mine.owner or me.role == 'coach'), 'can_add': chat.kind == 'group'}
 
 
 def chats(me):

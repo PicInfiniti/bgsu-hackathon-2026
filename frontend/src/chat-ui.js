@@ -20,15 +20,31 @@ export function filterChats(chats, query) {
   return chats.filter(c => c.title.toLowerCase().includes(q) || c.members.some(m => m.name.toLowerCase().includes(q)));
 }
 
+/** People in the picker whose name or role line matches the search (e.g. "coach", "WR", "Jordan"). */
+export function filterPeople(people, query) {
+  const q = (query || '').trim().toLowerCase();
+  if (!q) return people;
+  return people.filter(p => `${p.name} ${p.detail || p.role}`.toLowerCase().includes(q));
+}
+
+/** What the picker's button does: one person → a 1-on-1, several → a group; in a group → add them. */
+export function pickerAction(mode, count) {
+  if (!count) return null;
+  if (mode === 'add') return 'add';
+  return count === 1 ? 'direct' : 'group';
+}
+export const PICKER_LABEL = { direct: 'Start chat', group: 'Create group', add: 'Add to group' };
+
 export const totalUnread = (chats) => chats.reduce((n, c) => n + (c.unread || 0), 0);
 const initials = (name = '?') => name.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase();
 
 export function mountChat(el, { me, api, notify, onUnread = () => {}, openAttachment = () => {} }) {
   let chats = [], people = [], current = null, messages = [], query = '', ws = null, poll = null, visible = false, mode = null;
+  let picked = new Set(), peopleQuery = '';
   el.classList.add('chat');
   el.innerHTML = `<aside class="chat-side">
       <div class="chat-side-head"><input type="search" placeholder="Search chats" aria-label="Search chats" data-chat-search>
-        <button type="button" class="chat-new" data-new="direct">New chat</button><button type="button" class="chat-new" data-new="group">New group</button></div>
+        <button type="button" class="chat-new" data-new="new">＋ New chat / Add people</button></div>
       <div class="chat-picker" data-picker hidden></div>
       <ul class="chat-list" data-list aria-label="Conversations"></ul>
       <p class="chat-privacy">🔒 Only members can read a chat. Messages are encrypted and never sent to AI.</p></aside>
@@ -63,8 +79,9 @@ export function mountChat(el, { me, api, notify, onUnread = () => {}, openAttach
         <button type="button" class="chat-call" data-call-start="voice" aria-label="Voice call" title="Voice call">📞</button>
         <button type="button" class="chat-call" data-call-start="video" aria-label="Video call" title="Video call">🎥</button>
         <details class="chat-menu"><summary aria-label="Chat options">⋯</summary><div>
-          ${current.kind === 'group' && current.owner ? '<button type="button" data-rename>Rename group</button><button type="button" data-add>Add people</button>' : ''}
-          ${current.kind === 'group' && current.owner ? current.members.filter(m => m.id !== me.id).map(m => `<button type="button" data-remove="${m.id}">Remove ${esc(m.name)}</button>`).join('') : ''}
+          ${current.kind === 'group' && current.owner ? '<button type="button" data-rename>Rename group</button>' : ''}
+          ${current.can_add ? '<button type="button" data-add>Add people</button>' : ''}
+          ${current.can_remove ? current.members.filter(m => m.id !== me.id).map(m => `<button type="button" data-remove="${m.id}">Remove ${esc(m.name)}</button>`).join('') : ''}
           ${current.kind === 'group' ? '<button type="button" data-leave>Leave group</button>' : `<button type="button" data-block="${other?.id}" data-blocked="${blocked ? 1 : 0}">${blocked ? 'Unblock' : 'Block'} ${esc(other?.name || '')}</button>`}
         </div></details></header>
       ${current.call && !current.call.participants.includes(me.id) && calls.active !== current.id ? `<div class="chat-call-bar"><span>${current.call.kind === 'video' ? '🎥' : '📞'} Call in progress</span><button type="button" data-call-join>Join</button></div>` : ''}
@@ -98,16 +115,70 @@ export function mountChat(el, { me, api, notify, onUnread = () => {}, openAttach
     $('#chat-text')?.focus();
   }
 
+  // One picker for "New chat" and "Add people": search the team, see name and role, tick one person for a 1-on-1
+  // or several for a group. Roster players without an account show Invite (coaches) using the team's invite codes.
   function picker(kind) {
-    mode = kind;
+    mode = kind; picked = new Set(); peopleQuery = '';
     const box = $('[data-picker]');
     box.hidden = false;
-    box.innerHTML = `<div class="chat-picker-head"><strong>${kind === 'group' ? 'New group' : 'New chat'}</strong><button type="button" class="msg-act" data-close-picker>Cancel</button></div>
-      ${kind === 'group' ? '<input data-group-name maxlength="60" placeholder="Group name, e.g. Wide Receivers">' : ''}
-      <ul>${people.map(p => `<li><label>${kind === 'group' ? `<input type="checkbox" value="${p.id}" data-member>` : `<button type="button" class="chat-person" data-person="${p.id}" ${p.blocked ? 'disabled' : ''}>`}
-        <span class="chat-avatar">${esc(initials(p.name))}</span><span>${esc(p.name)} <small>${p.role === 'coach' ? 'Coach' : 'Player'}${p.blocked ? ' · blocked' : ''}</small></span>${kind === 'group' ? '' : '</button>'}</label></li>`).join('') || '<li class="chat-none">No one else on the team has an account yet.</li>'}</ul>
-      ${kind === 'group' ? '<button type="button" class="chat-send" data-create-group>Create group</button>' : ''}`;
-    box.querySelector('input,button')?.focus();
+    box.innerHTML = `<div class="chat-picker-head"><strong>${kind === 'add' ? `Add people to ${esc(current.title)}` : 'New chat'}</strong><button type="button" class="msg-act" data-close-picker>Cancel</button></div>
+      <p class="chat-picker-help">${kind === 'add' ? 'Only people on your team. They see new messages from now on.' : 'Pick one person for a 1-on-1, or several for a group. Only people on your team.'}</p>
+      <input type="search" data-people-search placeholder="Search by name or role" aria-label="Search your team by name or role" autocomplete="off">
+      <input data-group-name maxlength="60" placeholder="Group name, e.g. Wide Receivers" hidden>
+      <ul data-people aria-label="People on your team"></ul>
+      <div class="chat-picker-foot"><span data-picked-count></span><button type="button" class="chat-send" data-picker-go disabled>Start chat</button></div>`;
+    renderPeople();
+    box.querySelector('[data-people-search]').focus();
+  }
+  function personRow(p) {
+    const inGroup = mode === 'add' && p.id && current?.members.some(m => m.id === p.id);
+    const avatar = `<span class="chat-avatar ${p.has_account ? '' : 'pending'}">${esc(initials(p.name))}</span>`;
+    if (!p.has_account) {
+      const action = p.invite_code ? `<span class="chat-invite-code" title="Give this code to ${esc(p.name)}">Code ${esc(p.invite_code)}</span>`
+        : p.can_invite ? `<button type="button" class="chat-invite" data-invite="${esc(p.player_id)}">Invite</button>` : '';
+      return `<li class="chat-person-row no-account">${avatar}<span class="chat-person-text">${esc(p.name)}<small>${esc(p.detail || 'Player')} · no account yet</small></span>${action}</li>`;
+    }
+    const off = p.blocked || inGroup;
+    return `<li class="chat-person-row"><label><input type="checkbox" value="${p.id}" data-member ${picked.has(p.id) ? 'checked' : ''} ${off ? 'disabled' : ''}>${avatar}
+      <span class="chat-person-text">${esc(p.name)}<small>${esc(p.detail || (p.role === 'coach' ? 'Coach' : 'Player'))}${p.blocked ? ' · blocked' : ''}${inGroup ? ' · in this group' : ''}</small></span></label></li>`;
+  }
+  function renderPeople() {
+    const box = $('[data-picker]'); if (box.hidden) return;
+    const rows = filterPeople(people, peopleQuery);
+    box.querySelector('[data-people]').innerHTML = rows.map(personRow).join('')
+      || `<li class="chat-none">${people.length ? 'No one on your team matches.' : 'No one else is on your team yet.'}</li>`;
+    updatePickerFoot();
+  }
+  function updatePickerFoot() {
+    const box = $('[data-picker]'), action = pickerAction(mode, picked.size);
+    box.querySelector('[data-picked-count]').textContent = picked.size ? `${picked.size} selected` : '';
+    box.querySelector('[data-group-name]').hidden = action !== 'group';
+    const go = box.querySelector('[data-picker-go]');
+    go.disabled = !action; go.textContent = PICKER_LABEL[action] || (mode === 'add' ? 'Add to group' : 'Start chat');
+  }
+  async function pickerGo() {
+    const ids = [...picked], action = pickerAction(mode, ids.length);
+    try {
+      if (action === 'direct') { const c = await api('/chat/direct', { user_id: ids[0] }); closePicker(); await loadChats(); open(c.id); }
+      else if (action === 'group') {
+        const name = $('[data-group-name]').value.trim() || people.filter(p => picked.has(p.id)).map(p => p.name.split(' ')[0]).concat('me').join(', ').slice(0, 60);
+        const c = await api('/chat/groups', { name, member_ids: ids }); closePicker(); await loadChats(); open(c.id);
+      } else if (action === 'add') {
+        await api(`/chat/chats/${current.id}/members`, { member_ids: ids });
+        notify(`Added ${ids.length === 1 ? people.find(p => p.id === ids[0])?.name || '1 person' : `${ids.length} people`}. They'll see new messages from now on.`);
+        closePicker(); await loadChats(); renderThread();
+      }
+    } catch (error) { notify(error.message, true); }
+  }
+  async function invite(playerId) {
+    try {
+      const made = await api('/team/invites', { player_id: playerId });
+      people = people.map(p => (p.player_id === playerId && !p.has_account ? { ...p, invite_code: made.code } : p));
+      renderPeople();
+      const who = people.find(p => p.player_id === playerId)?.name || 'the player';
+      navigator.clipboard?.writeText(made.code).catch(() => {});
+      notify(`Invite code ${made.code} for ${who}. Give it to them to sign up; then they can chat.`);
+    } catch (error) { notify(error.message, true); }
   }
   const closePicker = () => { $('[data-picker]').hidden = true; mode = null; };
 
@@ -128,15 +199,10 @@ export function mountChat(el, { me, api, notify, onUnread = () => {}, openAttach
   el.addEventListener('click', async e => {
     const t = e.target;
     const row = t.closest('[data-open]'); if (row) { closePicker(); open(Number(row.dataset.open)); return; }
-    const nw = t.closest('[data-new]'); if (nw) { people = await api('/chat/people').catch(() => []); picker(nw.dataset.new); return; }
+    const nw = t.closest('[data-new]'); if (nw) { people = await api('/chat/people').catch(() => []); picker('new'); return; }
     if (t.closest('[data-close-picker]')) { closePicker(); return; }
-    const person = t.closest('[data-person]');
-    if (person) { try { const c = await api('/chat/direct', { user_id: Number(person.dataset.person) }); closePicker(); await loadChats(); open(c.id); } catch (error) { notify(error.message, true); } return; }
-    if (t.closest('[data-create-group]')) {
-      const ids = [...el.querySelectorAll('[data-member]:checked')].map(i => Number(i.value));
-      try { const c = await api('/chat/groups', { name: el.querySelector('[data-group-name]').value, member_ids: ids }); closePicker(); await loadChats(); open(c.id); } catch (error) { notify(error.message, true); }
-      return;
-    }
+    if (t.closest('[data-picker-go]')) { pickerGo(); return; }
+    const inv = t.closest('[data-invite]'); if (inv) { invite(inv.dataset.invite); return; }
     const callBtn = t.closest('[data-call-start]'); if (callBtn && current) { calls.start(current.id, callBtn.dataset.callStart, current.title); return; }
     if (t.closest('[data-call-join]') && current?.call) { calls.join(current.id, current.call.kind, current.title); return; }
     if (t.closest('[data-back]')) { current = null; renderThread(); renderList(); return; }
@@ -149,21 +215,22 @@ export function mountChat(el, { me, api, notify, onUnread = () => {}, openAttach
     if (rep) { const reason = prompt('Report this message to the coaches. What is wrong? (optional)'); if (reason === null) return; try { await api(`/chat/messages/${rep.dataset.report}/report`, { reason }); notify('Reported. A coach will look at it.'); } catch (error) { notify(error.message, true); } return; }
     try {
       if (t.closest('[data-rename]')) { const name = prompt('New group name', current.title); if (name) { await api(`/chat/chats/${current.id}`, { name }, 'PATCH'); await loadChats(); renderThread(); } }
-      if (t.closest('[data-add]')) {
-        people = await api('/chat/people');
-        const choices = people.filter(p => !current.members.some(m => m.id === p.id));
-        const name = prompt(`Add who? Type a name:\n${choices.map(p => p.name).join(', ')}`);
-        const found = choices.find(p => name && p.name.toLowerCase().includes(name.trim().toLowerCase()));
-        if (name && !found) notify('No one with that name to add.', true);
-        if (found) { await api(`/chat/chats/${current.id}/members`, { member_ids: [found.id] }); notify(`${found.name} was added. They'll see new messages from now on.`); await loadChats(); renderThread(); }
-      }
+      if (t.closest('[data-add]')) { t.closest('details')?.removeAttribute('open'); people = await api('/chat/people'); picker('add'); return; }
       const rm = t.closest('[data-remove]'); if (rm && confirm('Remove this person from the group?')) { await api(`/chat/chats/${current.id}/members/${rm.dataset.remove}`, undefined, 'DELETE'); await loadChats(); renderThread(); }
       if (t.closest('[data-leave]') && confirm('Leave this group? You will stop seeing its messages.')) { await api(`/chat/chats/${current.id}/members/${me.id}`, undefined, 'DELETE'); current = null; await loadChats(); renderThread(); }
       const bl = t.closest('[data-block]');
       if (bl) { const on = bl.dataset.blocked !== '1'; if (!on || confirm('Block this person? Neither of you can send 1-on-1 messages until you unblock.')) { await api(`/chat/block/${bl.dataset.block}`, { blocked: on }); people = await api('/chat/people'); notify(on ? 'Blocked.' : 'Unblocked.'); renderThread(); } }
     } catch (error) { notify(error.message, true); }
   });
-  el.addEventListener('input', e => { if (e.target.closest('[data-chat-search]')) { query = e.target.value; renderList(); } });
+  el.addEventListener('input', e => {
+    if (e.target.closest('[data-chat-search]')) { query = e.target.value; renderList(); }
+    if (e.target.closest('[data-people-search]')) { peopleQuery = e.target.value; renderPeople(); }
+  });
+  el.addEventListener('change', e => {
+    const box = e.target.closest('[data-member]'); if (!box) return;
+    const id = Number(box.value); if (box.checked) picked.add(id); else picked.delete(id);
+    updatePickerFoot();
+  });
   el.addEventListener('submit', e => { if (e.target.closest('[data-compose]')) { e.preventDefault(); send($('#chat-text').value); } });
   el.addEventListener('keydown', e => { if (e.target.id === 'chat-text' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(e.target.value); } });
 

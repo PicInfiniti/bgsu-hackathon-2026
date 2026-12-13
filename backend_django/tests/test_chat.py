@@ -18,6 +18,12 @@ pytestmark = pytest.mark.django_db(transaction=True)
 PW = settings.DEMO_PASSWORD
 
 
+@pytest.fixture(autouse=True)
+def no_demo_chats():
+    from chat.models import Chat
+    Chat.objects.all().delete()  # each test starts with no chats (the demo chats can be seeded by the migration)
+
+
 def signed_in(who):
     c = Client()
     assert c.post('/api/auth/login', json.dumps({'email': f'{who}.demo@bgsu.edu', 'password': PW}), content_type='application/json').status_code == 200
@@ -181,3 +187,48 @@ def test_no_answer_is_a_missed_call_and_big_groups_cannot_call():
         return missed, too_big
     missed, too_big = async_to_sync(flow)()
     assert missed['line'] == 'Missed voice call' and 'need a video server' in too_big['message']
+
+
+def test_people_picker_lists_team_coaches_players_and_roster_players_to_invite():
+    coach, jordan = signed_in('coach'), signed_in('jordan')
+    mine = coach.get('/api/chat/people').json()
+    with_accounts = [p for p in mine if p['has_account']]
+    assert mine[:len(with_accounts)] == with_accounts and all(p['id'] for p in with_accounts)  # people with accounts first
+    assert {p['role'] for p in with_accounts} == {'player'} and all(p['detail'].startswith('Player') for p in with_accounts)
+    invite = [p for p in mine if not p['has_account']]
+    assert invite and all(p['id'] is None and p['player_id'] and p['can_invite'] for p in invite)
+    linked = {u.player_id for u in User.objects.exclude(player_id=None)}
+    assert not linked & {p['player_id'] for p in invite}  # players with an account are not offered an invite
+    made = post(coach, '/api/team/invites', {'player_id': invite[0]['player_id']}).json()
+    again = {p['player_id']: p for p in coach.get('/api/chat/people').json() if not p['has_account']}
+    assert again[invite[0]['player_id']]['invite_code'] == made['code']
+    theirs = jordan.get('/api/chat/people').json()
+    assert any(p['role'] == 'coach' for p in theirs) and all(not p.get('can_invite') and not p.get('invite_code') for p in theirs)
+
+
+def test_members_add_team_members_only_creator_or_coach_removes_and_other_team_is_403():
+    from accounts.models import Team
+    jordan, taylor, coach = signed_in('jordan'), signed_in('taylor'), signed_in('coach')
+    who = ids()
+    group = post(jordan, '/api/chat/groups', {'name': 'Route runners', 'member_ids': [who['taylor']]}).json()
+    assert group['can_add'] and group['can_remove']
+    # Taylor is a member (not the creator) and can still add a teammate: the coach
+    added = post(taylor, f"/api/chat/chats/{group['id']}/members", {'member_ids': [who['coach']]})
+    assert added.status_code == 200 and {m['id'] for m in added.json()['members']} == {who['jordan'], who['taylor'], who['coach']}
+    assert added.json()['can_remove'] is False
+    assert taylor.delete(f"/api/chat/chats/{group['id']}/members/{who['jordan']}").status_code == 403  # not creator, not coach
+    # someone from another team: refused with 403 for add, new group and 1-on-1
+    other_team = Team.objects.create(name='Other U')
+    outsider = User.objects.create_user(email='out.sider@other.edu', password='x' * 12, role='player', team=other_team, name='Out Sider')
+    assert post(taylor, f"/api/chat/chats/{group['id']}/members", {'member_ids': [outsider.id]}).status_code == 403
+    assert post(jordan, '/api/chat/groups', {'name': 'Mixed', 'member_ids': [who['taylor'], outsider.id]}).status_code == 403
+    assert post(jordan, '/api/chat/direct', {'user_id': outsider.id}).status_code == 403
+    assert outsider.id not in {p['id'] for p in jordan.get('/api/chat/people').json()}
+    assert outsider.id not in {m['id'] for m in coach.get(f"/api/chat/chats/{group['id']}").json()['members']}
+    # the coach (a member, not the creator) can remove someone
+    assert coach.delete(f"/api/chat/chats/{group['id']}/members/{who['taylor']}").status_code == 204
+    assert taylor.get(f"/api/chat/chats/{group['id']}/messages").status_code == 403
+    # block still works: you can't add someone who blocked you
+    post(taylor, f"/api/chat/block/{who['jordan']}", {})
+    assert post(jordan, f"/api/chat/chats/{group['id']}/members", {'member_ids': [who['taylor']]}).status_code == 403
+    assert post(jordan, '/api/chat/groups', {'name': 'Again', 'member_ids': [who['taylor']]}).status_code == 403

@@ -44,7 +44,7 @@ export function renderHelp(root, { replayTour }) {
     <section class="panel help-qa">${QA.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>
     <aside class="help-side">
       <section class="panel settings-card"><h3>Guided tours</h3><p class="muted">Replay a tour at any time.</p>
-        <button type="button" class="secondary compact" data-replay-tour="welcome">Replay welcome tour</button>
+        <button type="button" class="secondary compact" data-replay-tour="coach">Replay welcome tour</button>
         <button type="button" class="secondary compact" data-replay-tour="film">Replay Film room tour</button>
         <button type="button" class="secondary compact" data-replay-tour="playboard">Replay Playboard tour</button></section>
       <section class="panel settings-card"><h3>Contact support</h3><p class="muted">Opens your email app with a short form: the page, the steps, and what you expected compared with what happened. Nothing from your notebook is added. Please don't paste notes or player names.</p>

@@ -137,3 +137,28 @@ def test_security_headers():
     assert r['X-Frame-Options'] == 'DENY' and r['X-Content-Type-Options'] == 'nosniff'
     assert r['Referrer-Policy'] == 'no-referrer' and r['Cache-Control'] == 'no-store'
     assert 'Access-Control-Allow-Origin' not in r
+
+
+def test_tour_is_remembered_per_account_and_replay_forgets_it():
+    from django.test import Client
+    from django.conf import settings as dj
+
+    def client_for(who):
+        c = Client()
+        assert c.post('/api/auth/login', json.dumps({'email': f'{who}.demo@bgsu.edu', 'password': dj.DEMO_PASSWORD}), content_type='application/json').status_code == 200
+        return c
+
+    def tour(c, body):
+        return c.post('/api/auth/tour', json.dumps(body), content_type='application/json')
+
+    coach, jordan, taylor = client_for('coach'), client_for('jordan'), client_for('taylor')
+    assert coach.get('/api/auth/me').json()['user']['tours'] == {}  # first sign-in: the tour starts
+    assert tour(coach, {'id': 'coach', 'state': 'done'}).json() == {'tours': {'coach': 'done'}}
+    assert coach.get('/api/auth/me').json()['user']['tours'] == {'coach': 'done'}
+    assert jordan.get('/api/auth/me').json()['user']['tours'] == {}  # another account still sees it once
+    assert tour(jordan, {'id': 'player', 'state': 'dismissed'}).status_code == 200
+    assert taylor.get('/api/auth/me').json()['user']['tours'] == {}
+    assert tour(jordan, {'id': 'coach', 'state': 'done'}).status_code == 422  # a player has no coach tour
+    assert tour(coach, {'id': 'coach', 'state': 'maybe'}).status_code == 422
+    assert tour(coach, {'id': 'coach', 'state': None}).json() == {'tours': {}}  # Replay tour
+    assert Client().post('/api/auth/tour', json.dumps({'id': 'coach', 'state': 'done'}), content_type='application/json').status_code in (401, 403)

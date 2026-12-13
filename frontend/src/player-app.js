@@ -5,12 +5,14 @@ import './player.scss';
 import './strategy.scss';
 import { fieldSvg } from './strategy-field.js';
 import { mountChat } from './chat-ui.js';
+import { startTour, shouldStart, tourActive, rememberTour } from './tour.js';
 import './chat.scss';
+import './tour.scss';
 
 const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const PLAYER_PAGES = [
   ['home', 'Home'], ['homework', 'My homework'], ['calendar', 'Calendar'], ['notes', 'My notes'],
-  ['film', 'Film'], ['strategy', 'Strategy'], ['chat', 'Chat'], ['health', 'Health'],
+  ['film', 'Film'], ['strategy', 'Strategy'], ['chat', 'Chat'], ['health', 'Health'], ['settings', 'Settings'],
 ];
 const SOON = {
   health: ['Health is coming soon', 'Your workouts from the coach, check-offs and an estimated calories count. Your health data belongs to you: the coach only sees what you choose to share.'],
@@ -95,6 +97,10 @@ export function startPlayerApp(root, user) {
       return full.map(b => `<section class="pa-card pa-board"><h3>${esc(b.title)}</h3><small>${esc([b.date, b.opponent].filter(Boolean).join(' · '))} · view only</small><div class="pa-field">${fieldSvg(b, [], { interactive: false })}</div>${b.notes ? `<p>${esc(b.notes)}</p>` : ''}</section>`).join('');
     },
     health: async () => soon('health'),
+    async settings() {
+      return `<section class="pa-card pa-settings"><h3>Guided tour</h3><p class="pa-help">A short walk through your pages: homework, calendar, notes, chat, film and strategy. It started by itself once, at your first sign-in.</p>
+        <button type="button" class="pa-btn" data-replay-tour>Replay tour</button></section>`;
+    },
   };
   const soon = (id) => `<section class="pa-card pa-soon"><h2>${SOON[id][0]}</h2><p>${SOON[id][1]}</p></section>`;
   function filmPlayer(f) {
@@ -120,6 +126,7 @@ export function startPlayerApp(root, user) {
 
   root.addEventListener('click', async e => {
     const nav = e.target.closest('[data-page]'); if (nav) { show(nav.dataset.page); return; }
+    if (e.target.closest('[data-replay-tour]')) { runTour(); return; }
     if (e.target.closest('[data-signout]')) { await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {}); location.replace('/login'); return; }
     const del = e.target.closest('[data-delete-note]');
     if (del && confirm('Delete this note?')) { try { await api(`/me/notes/${del.dataset.deleteNote}`, undefined, 'DELETE'); toast('Note deleted.'); show('notes'); } catch (error) { toast(error.message, true); } }
@@ -133,6 +140,11 @@ export function startPlayerApp(root, user) {
   const chat = mountChat($('[data-chat]'), { me: user, api, notify: toast,
     onUnread: (n) => { const b = root.querySelector('[data-page="chat"]'); b.innerHTML = `Chat${n ? ` <i class="chat-unread-nav">${n > 99 ? '99+' : n}</i>` : ''}`; },
     openAttachment: (a) => show(a.kind === 'film' ? 'film' : 'strategy') });
-  api('/me').then(data => { me = data; if (data.player) $('[data-name]').textContent = data.player.name; show('home'); })
+  // The player tour: once per account, at the first sign-in; finished or closed is remembered on the account.
+  function runTour() {
+    startTour('player', { onEnd: (how) => { user.tours = { ...user.tours, player: how }; rememberTour('player', how).catch(() => {}); } });
+  }
+  api('/me').then(data => { me = data; if (data.player) $('[data-name]').textContent = data.player.name; show('home');
+    if (shouldStart(user, 'player') && !tourActive()) setTimeout(runTour, 500); })
     .catch(error => { $('[data-content]').innerHTML = `<section class="pa-card"><p class="pa-empty">${esc(error.message)}</p></section>`; });
 }

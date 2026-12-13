@@ -40,7 +40,7 @@ import { openPlayerForm } from './player-form.js';
 import { STANDARD_TAGS, TABS, headerMarkup, playerFacts, factsMarkup, overviewParts, standardsMarkup, goalsMarkup, playerRecords } from './player-page.js';
 import { renderSettings } from './settings-page.js';
 import { renderHelp } from './help-page.js';
-import { startTour, shouldStart, tourActive } from './tour.js';
+import { startTour, shouldStart, tourActive, rememberTour } from './tour.js';
 
 const $ = (s) => document.querySelector(s);
 // demo.players holds the ACTIVE roster (every picker uses it); allPlayers also has inactive players, for names and history.
@@ -862,17 +862,21 @@ document.addEventListener('click', e => {
   const plan = e.target.closest('[data-plan-one]'); if (plan) { const p = player(plan.dataset.planOne); const d = new Date(); d.setDate(d.getDate() + 1); showSchedule(d.toLocaleDateString('en-CA'), 'week'); schedule.openAdd({type: 'meeting', title: `1-on-1: ${p.name}`, start_at: `${d.toLocaleDateString('en-CA')}T14:00`, duration_min: 30, audience: `player:${p.id}`}); }
 });
 function openSettingsPage(section = null) {
-  renderSettings($('#settings-root'), {getSettings: () => settings, saveSettings, notify, onChanged: () => { profileMenu.refresh(); setTeamName(); bell.refresh(); }});
+  renderSettings($('#settings-root'), {getSettings: () => settings, saveSettings, notify, replayTour: () => replayTour('coach'), onChanged: () => { profileMenu.refresh(); setTeamName(); bell.refresh(); }});
   switchView('settings');
   const target = section === 'profile' ? $('[data-settings-form="profile"] [name="name"]') : $('#settings-title');
   target?.focus({preventScroll: true}); window.scrollTo({top: 0});
 }
 function openHelpPage() { renderHelp($('#help-root'), {replayTour}); switchView('help'); $('#help-title')?.focus({preventScroll: true}); window.scrollTo({top: 0}); }
 function setTeamName() { /* the sidebar team card was removed (Salma, Nov 25) */ }
-// Tours: first visit only; finished or closed is remembered in Settings. Replay lives in Help.
+// Tours: shown once per account (the first sign-in for the welcome tour); finished or closed is remembered on the account.
+// Replay from Settings (welcome) or Help (every tour).
 let toursReady = false;
-function runTour(id) { startTour(id, {onEnd: (how) => saveSettings({tour: {id, state: how}}).catch(() => {})}); }
-function maybeTour(id) { if (toursReady && !tourActive() && shouldStart(settings, id)) setTimeout(() => runTour(id), 400); }
+const account = window.__falconUser || {tours: {}};
+function runTour(id) {
+  startTour(id, {onEnd: (how) => { account.tours = {...account.tours, [id]: how}; rememberTour(id, how).catch(() => {}); }});
+}
+function maybeTour(id) { if (toursReady && !tourActive() && shouldStart(account, id)) setTimeout(() => runTour(id), 400); }
 function replayTour(id) {
   const go = () => setTimeout(() => runTour(id), 400);
   if (id === 'film') { switchView('film'); filmRoom.show(); go(); }
@@ -884,7 +888,7 @@ const profileMenu = createProfileMenu($('#profile-button'), {getSettings: () => 
   signOut: async () => { await fetch('/api/auth/logout', {method:'POST'}).catch(() => {}); location.replace('/login'); }});
 createQuickNote({api, notify, players: demo.players, getMeetings: () => meetings, onSaved: () => refreshHomeData(),
   getContext: () => ({page: view === 'film' ? 'film' : view, player_id: view === 'players' && playerDetailOpen ? selectedPlayer : null})});
-api('/settings', undefined, 'GET').then(s => { settings = s; setDateLine(); profileMenu.refresh(); setTeamName(); toursReady = true; maybeTour('welcome'); }).catch(() => setDateLine());
+api('/settings', undefined, 'GET').then(s => { settings = s; setDateLine(); profileMenu.refresh(); setTeamName(); toursReady = true; maybeTour('coach'); }).catch(() => setDateLine());
 if (editor.restoreDraft()) notify('Your unsaved draft is back.');
 loadSample('individual'); $('#mode').value = mode; render(); switchView('desk');
 async function initializeNotebook() {

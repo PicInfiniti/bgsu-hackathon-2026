@@ -9,6 +9,7 @@ urlpatterns = [
     path('api/auth/join', views.join_view),
     path('api/auth/logout', views.logout_view),
     path('api/auth/me', views.me_view),
+    path('api/auth/tour', views.tour_view),
     path('api/team/accounts', views.team_accounts),
     path('api/team/accounts/<int:user_id>', views.link_account),
     path('api/team/invites', views.invites),
