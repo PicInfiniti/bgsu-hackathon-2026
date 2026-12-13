@@ -4,7 +4,7 @@ from datetime import date
 
 from .core import PLAYERS, text, valid_date
 from .extraction import applies_to
-from .extraction_schema import CATEGORIES, SENSITIVE_TOPICS
+from .extraction_schema import SENSITIVE_TOPICS
 
 LIMIT = 12
 # Common coaching questions should not swamp the actual subject words.

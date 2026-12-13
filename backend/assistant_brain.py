@@ -3,7 +3,7 @@ recommendations. Facts come only from approved records; dates, counts and late
 status are computed here. Suggested actions are labelled as suggestions and every
 one cites the records it rests on. Missing information is said out loud."""
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from . import coach_logic as logic
 from .extraction_schema import SENSITIVE_TOPICS

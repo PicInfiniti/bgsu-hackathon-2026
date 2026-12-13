@@ -6,7 +6,6 @@ import pytest
 from django.conf import settings
 from django.test import Client
 
-from backend import strategy
 
 pytestmark = pytest.mark.django_db(transaction=True)
 PW = settings.DEMO_PASSWORD

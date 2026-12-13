@@ -1,5 +1,4 @@
 """Coach-authored strategy diagrams, isolated from approved meeting records and AI context."""
-import json
 import math
 import uuid
 from datetime import datetime, timezone
