@@ -105,14 +105,3 @@ def games_played(player_id, active_since=None):
     if not lists:
         return None
     return {'played': sum(1 for r in lists if r in played), 'of': len(lists)}
-
-
-METHODS = ('list_events', 'get_event', 'create_event', 'update_event', 'delete_event', 'seed_schedule', 'game_list', 'save_game_list', 'games_played')
-
-
-def take_over(notebook):
-    """Areas not moved yet call these through the old notebook object: point them at the Django models."""
-    import sys
-    module = sys.modules[__name__]
-    for name in METHODS:
-        setattr(notebook, name, getattr(module, name))

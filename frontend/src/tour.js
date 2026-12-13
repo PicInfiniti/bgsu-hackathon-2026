@@ -52,7 +52,6 @@ export function step(state, action, total) {
 
 export const shouldStart = (account, id) => Boolean(TOURS[id]) && !account?.tours?.[id];
 /** The first-sign-in tour for this account's role. */
-export const welcomeTourFor = (role) => (role === 'player' ? 'player' : 'coach');
 /** Save on the account that the tour was finished or closed (state null = forget it, for Replay). */
 export async function rememberTour(id, state, post = (body) => fetch('/api/auth/tour', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) })) {
   const res = await post({ id, state });

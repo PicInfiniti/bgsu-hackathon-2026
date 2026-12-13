@@ -168,14 +168,3 @@ def complete(meeting_id, item_id, completed):
 
 def repair_seed_text():
     return 0  # seeds are read as UTF-8 here; older cp1252 rows were already repaired before the move
-
-
-METHODS = {'list': all_meetings, 'same_content': same_content, 'meeting_for_note': meeting_for_note, 'save': save,
-           'capture_extraction': capture_extraction, 'import_reviewed': import_reviewed, 'seed_pack': seed_pack,
-           'unsaved_runs': unsaved_runs, 'complete': complete, 'repair_seed_text': repair_seed_text}
-
-
-def take_over(store):
-    """Areas not moved yet call these through the old store object: point them at the Django models."""
-    for name, fn in METHODS.items():
-        setattr(store, name, fn)

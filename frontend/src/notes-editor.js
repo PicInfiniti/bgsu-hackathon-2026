@@ -5,7 +5,7 @@ import { voiceButtonState, startDictation, formatTimer } from './voice.js';
 import { switchHtml, shortcutMode, readMode, rememberMode, NO_VOICE } from './input-switch.js';
 import { HistoryStack, changedWords } from './history-stack.js';
 import { mountVoiceSeparation } from './voice-separation.js';
-import { speaker, addLine, relabel, splitLine, labelledText, speakerCount, mmss as lineTime, UNKNOWN } from './speaker-tags.js';
+import { speaker, addLine, relabel, splitLine, labelledText, mmss as lineTime, UNKNOWN } from './speaker-tags.js';
 
 export const NOTEBOOK_LABELS = { personal: 'My notes', player_meetings: 'Player meetings', team_strategy: 'Game plan' };
 export const NOTEBOOK_HINTS = { personal: 'Private', player_meetings: '1-on-1s and position rooms', team_strategy: 'Game plan and installs' };

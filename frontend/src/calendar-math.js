@@ -8,7 +8,6 @@ export const addMonths = (s, n) => { const d = parse(s); const day = d.getDate()
 export const weekStart = (s) => { const d = parse(s); return addDays(s, -((d.getDay() + 6) % 7)); };
 export const weekDays = (s) => Array.from({ length: 7 }, (_, i) => addDays(weekStart(s), i));
 export const monthStart = (s) => `${s.slice(0, 7)}-01`;
-export const daysInMonth = (year, month) => new Date(year, month, 0).getDate();
 
 /** Six-row Monday-first grid for the month containing s. Each cell: {date, inMonth}. */
 export function monthGrid(s) {
@@ -53,11 +52,6 @@ export function slotFor(startAt, durationMin) {
   const top = Math.max(0, h + m / 60 - 7);
   const end = Math.min(15, h + m / 60 + durationMin / 60 - 7);
   return { top, height: Math.max(0.4, end - top) };
-}
-
-/** Next event of a type on or after now ("Next game"). Items must be sorted by start_at. */
-export function nextOfType(items, type, nowIso) {
-  return items.find(e => e.type === type && e.start_at && e.start_at >= nowIso) || null;
 }
 
 /** Case-insensitive search across event and note titles; returns matches sorted by date. */

@@ -1,6 +1,5 @@
 """The film room on Django models, ported method by method from backend/film.py (same rules, same JSON).
 Pure helpers (link parsing, grade maths, drawing validation, next game) are the same functions as before."""
-import json
 import re
 import secrets
 import uuid
@@ -739,15 +738,3 @@ class FilmRoom:
     def pack_diagram_ok(self, token, diagram_id):
         p = FilmPack.objects.filter(token=token).first()
         return bool(p) and not p.revoked_at and p.expires_at >= now_iso() and diagram_id in p.items['diagram_ids']
-
-
-METHODS = [n for n in dir(FilmRoom) if not n.startswith('__')]
-
-
-def take_over(old_room, files_dir):
-    """Areas not moved yet call the old film-room object: point every method at the Django models."""
-    room = FilmRoom(files_dir)
-    for name in METHODS:
-        setattr(old_room, name, getattr(room, name))
-    old_room.files = room.files
-    return room

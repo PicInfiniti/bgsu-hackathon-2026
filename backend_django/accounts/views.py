@@ -9,7 +9,6 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from backend.core import DEMO
@@ -221,10 +220,3 @@ def revoke_invite(request, code):
     invite.revoked = True
     invite.save(update_fields=['revoked'])
     return Response(invite.public())
-
-
-@api_view(['GET'])
-@permission_classes([AllowAny])
-def not_ported(request, rest=''):
-    return Response({'detail': 'This part is not in the Django version yet.'}, status=501)
-

@@ -100,4 +100,3 @@ export function renderLogin(root, { signup = false } = {}) {
   });
 }
 
-export const escapeHtml = esc;

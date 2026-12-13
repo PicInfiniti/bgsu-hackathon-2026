@@ -23,13 +23,6 @@ POSITIONS = {'QB': 'Quarterback', 'RB': 'Running back', 'FB': 'Fullback', 'WR': 
 CLASS_YEARS = ('Freshman', 'Redshirt freshman', 'Sophomore', 'Junior', 'Senior', 'Graduate')
 EXTRA = ('class_year', 'height', 'weight')
 FIELDS = ('first_name', 'last_name', 'number', 'position', 'position_group', 'nickname', 'photo', 'season', 'active') + EXTRA
-_listeners = []
-
-
-def on_change(fn):
-    _listeners.append(fn)
-
-
 def default_season(today=None):
     today = today or date.today()
     return str(today.year if today.month >= 8 else today.year - 1)
@@ -59,8 +52,6 @@ def apply():
     DEMO['players'][:] = merged
     core.PLAYERS.clear()
     core.PLAYERS.update(p['id'] for p in merged)
-    for fn in _listeners:
-        fn(merged)
     _applied['done'] = True
     return merged
 

@@ -466,16 +466,3 @@ def mark_notifications_read(ids=None):
     if ids:
         qs = qs.filter(id__in=ids)
     qs.update(read_at=now_iso())
-
-
-METHODS = ('settings', 'update_settings', 'list_notes', 'get_note', 'folders', 'create_folder', 'get_folder', 'update_folder', 'delete_folder',
-           'move_note', 'create_note', 'update_note', 'delete_note', 'attachment_path', 'versions', 'add_version', 'restore_version',
-           'set_summary', 'sync_notifications', 'mark_notifications_read')
-
-
-def take_over(notebook):
-    """Areas not moved yet call these through the old notebook object: point them at the Django models."""
-    import sys
-    module = sys.modules[__name__]
-    for name in METHODS:
-        setattr(notebook, name, getattr(module, name))

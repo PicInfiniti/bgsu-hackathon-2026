@@ -6,7 +6,6 @@ export const DEMO_CREDIT = 'Made by team picInfiniti (Salma Hasannejad and Moham
 // Optional: put a logo you have permission to use (e.g. the hackathon or ACM chapter logo) at
 // frontend/public/assets/event-logo.png. It shows on the demo sign-in page only when the file exists.
 export const EVENT_LOGO = '/assets/event-logo.png';
-export const CALLS_OFF = 'Calls are off in the online demo: calls across the internet need a TURN relay server, which this free demo does not have.';
 
 /** Signs in to a demo account ("coach" or "player") without a password. Online demo only. */
 export async function demoSignIn(role, fetcher = fetch) {

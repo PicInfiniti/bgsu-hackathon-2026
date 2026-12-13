@@ -1,7 +1,7 @@
 // Schedule page (Day · Week · Month · Year), the year/month/day picker,
 // the event side panel, and the mini calendar on Home.
 import { renderPlayed } from './game-played.js';
-import { iso, parse, addDays, addMonths, weekStart, weekDays, monthGrid, monthTitle, MONTHS, shortDate, clockLabel, dayLabel, HOURS, slotFor, searchItems, pad } from './calendar-math.js';
+import { iso, parse, addDays, addMonths, weekStart, weekDays, monthGrid, monthTitle, MONTHS, shortDate, clockLabel, dayLabel, HOURS, slotFor, pad } from './calendar-math.js';
 
 const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const TYPE_LABELS = { coach_todo: 'Coach to-do', game: 'Official game', practice: 'Practice', scrimmage: 'Scrimmage', film: 'Film review', meeting: 'Meeting', lift: 'Lift', walkthrough: 'Walk-through', note: 'Note', todo: 'Assignment due', other: 'Other' };
