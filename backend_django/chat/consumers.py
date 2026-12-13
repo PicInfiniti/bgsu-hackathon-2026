@@ -10,12 +10,23 @@ from .live import calls, group_of
 ORIGINS = {'http://127.0.0.1:5175', 'http://localhost:5175', 'http://127.0.0.1:5174', 'http://localhost:5174'}
 
 
+def origin_allowed(origin, host):
+    """The local Vite pages, or the page served by this same server (hosted: https://<host> opening wss://<host>)."""
+    from urllib.parse import urlsplit
+    from django.conf import settings
+    if origin in ORIGINS:
+        return True
+    parts = urlsplit(origin)
+    return bool(host) and parts.netloc == host and parts.scheme in ('http', 'https') and (
+        parts.hostname in settings.ALLOWED_HOSTS or any(h.startswith('.') and parts.hostname.endswith(h) for h in settings.ALLOWED_HOSTS))
+
+
 class ChatConsumer(AsyncWebsocketConsumer):
     async def connect(self):
         headers = dict(self.scope.get('headers') or [])
         origin = headers.get(b'origin', b'').decode('latin-1')
         user = self.scope.get('user')
-        if origin and origin not in ORIGINS:
+        if origin and not origin_allowed(origin, headers.get(b'host', b'').decode('latin-1')):
             await self.close(code=4403)   # only the app itself may open the socket
             return
         if user is None or not user.is_authenticated or not user.is_active:

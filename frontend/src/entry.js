@@ -1,4 +1,7 @@
 import './styles.scss';
+import { DEMO, showDemoBanner } from './demo-mode.js';
+
+showDemoBanner();
 
 // Django checks a CSRF token on every change: send it back from its cookie on /api calls (same site only).
 const csrfToken = () => document.cookie.split('; ').find(c => c.startsWith('csrftoken='))?.slice(10) || '';
@@ -47,6 +50,6 @@ if (route === '/workspace') {
     // Already signed in? Go straight to the right version.
     const user = await whoAmI().catch(() => null);
     if (user && route !== '/signup') { location.replace('/workspace'); return; }
-    m.renderLogin(app, { signup: route === '/signup' });
+    m.renderLogin(app, { signup: route === '/signup' && !DEMO });
   });
 }

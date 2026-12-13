@@ -1,5 +1,7 @@
 // Sign-in page: "I'm a Coach | I'm a Player". The toggle only says which version you expect;
 // the server decides the role from the account and refuses a mismatch.
+import { DEMO, DEMO_CREDIT, EVENT_LOGO, demoSignIn } from './demo-mode.js';
+
 const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const PHOTO = '/assets/login-stadium-photo.jpg';
 
@@ -24,6 +26,11 @@ export function renderLogin(root, { signup = false } = {}) {
         ${signup ? `<h1>Create a team</h1><p class="login-sub">From the film room to the next practice.</p>
           <div class="login-info"><p><strong>Team sign-up opens when the app is hosted online.</strong> On this computer there is one team. Sign in with the demo coach account (see README → Demo accounts), then invite players from <em>Team &amp; invites</em>.</p></div>
           <a class="login-submit as-link" href="/login">Back to sign in</a>`
+        : DEMO ? `<h1>Try the demo</h1><p class="login-sub">A made-up football team. Look around as the coach or as a player: no account, no password.</p>
+          <div class="demo-choices"><button type="button" class="login-submit" data-demo="coach">View as coach</button><button type="button" class="login-submit secondary" data-demo="player">View as player</button></div>
+          <p class="login-error" role="alert" hidden></p>
+          <div class="login-info"><p>Everything here is made up and resets every night. AI features, uploads, deleting, invites and calls are turned off in this demo.</p></div>
+          <div class="demo-credit"><img src="${EVENT_LOGO}" alt="" onerror="this.remove()"><p>${esc(DEMO_CREDIT)}</p></div>`
         : `<h1>Welcome back</h1><p class="login-sub">From the film room to the next practice.</p>
         <div class="role-toggle" role="radiogroup" aria-label="Sign in as">
           <button type="button" role="radio" data-role="coach">I'm a Coach</button><button type="button" role="radio" data-role="player">I'm a Player</button>
@@ -40,12 +47,21 @@ export function renderLogin(root, { signup = false } = {}) {
           <button class="login-submit" type="submit">Sign in</button>
         </form>`}
       </div>
-      <footer class="login-foot"><span>New coach? <a href="/signup">Create a team</a></span><span>🔒 Encrypted. Never shared with AI.</span></footer>
+      <footer class="login-foot">${DEMO ? '<span>Online demo · team picInfiniti · not an official BGSU product</span>' : '<span>New coach? <a href="/signup">Create a team</a></span>'}<span>🔒 Encrypted. Never shared with AI.</span></footer>
     </main>
     <aside class="login-photo" aria-hidden="true"><img src="${PHOTO}" alt="" onerror="this.remove()"></aside>
   </div>`;
   if (signup) return;
   const $ = (s) => root.querySelector(s);
+  if (DEMO) {
+    root.querySelector('.demo-choices').addEventListener('click', async e => {
+      const b = e.target.closest('[data-demo]'); if (!b) return;
+      const error = $('.login-error'); b.disabled = true; error.hidden = true;
+      try { await demoSignIn(b.dataset.demo); location.assign('/workspace'); }
+      catch (err) { error.textContent = err.message; error.hidden = false; b.disabled = false; }
+    });
+    return;
+  }
   const setRole = (next) => {
     role = next;
     root.querySelectorAll('[data-role]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.role === role)));

@@ -1,0 +1,28 @@
+# Render Blueprint: the public online demo on Render's FREE plan. No database service: the demo uses SQLite inside
+# the container and seeds made-up data at every start (Render's free disk is wiped on every restart/wake anyway).
+# Nothing here is a secret: Render generates DJANGO_SECRET_KEY, and no AI key is set, so no AI call can be made.
+services:
+  - type: web
+    name: falcon-follow-up-demo
+    runtime: docker
+    plan: free
+    branch: public-demo
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: false
+    envVars:
+      - key: DEMO_MODE
+        value: "1"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: ALLOWED_HOSTS
+        value: ".onrender.com"
+      - key: CSRF_TRUSTED_ORIGINS
+        value: "https://*.onrender.com"
+      - key: DEMO_RESET_HOUR_UTC
+        value: "8"
+      - key: PORT
+        value: "10000"
+      # Later, for a database that keeps data: set DATABASE_URL (postgres://...). Not used by the free demo.

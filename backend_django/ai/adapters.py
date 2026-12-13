@@ -25,5 +25,6 @@ def sync_private_mode():
     """Private mode (default ON) lives in the coach's settings; the AI client reads it from here before any call."""
     from backend import security
     from notes import service as n
-    security.set_private_mode(n.settings()['privacy']['private_mode'])
+    from accounts import demo
+    security.set_private_mode(True if demo.on() else n.settings()['privacy']['private_mode'])  # always on in the online demo
     return security.private_mode()

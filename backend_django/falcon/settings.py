@@ -20,7 +20,19 @@ SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or ('test-only-not-secret' if o
 if not SECRET_KEY:
     raise RuntimeError('Set DJANGO_SECRET_KEY in backend/.env')
 DEBUG = os.environ.get('DJANGO_DEBUG') == '1'
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost', 'testserver']
+_env_list = lambda name: [v.strip() for v in os.environ.get(name, '').split(',') if v.strip()]  # noqa: E731
+# Hosted: ALLOWED_HOSTS=my-app.onrender.com (comma separated). Render also sets RENDER_EXTERNAL_HOSTNAME.
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost', 'testserver', *_env_list('ALLOWED_HOSTS')]
+if os.environ.get('RENDER_EXTERNAL_HOSTNAME'):
+    ALLOWED_HOSTS.append(os.environ['RENDER_EXTERNAL_HOSTNAME'])
+
+# DEMO_MODE=1: the public online demo. Only made-up data (seeded fresh at every start and every night), demo
+# buttons instead of passwords, Private mode forced on (no AI calls, no key), no uploads/deleting/invites/account
+# changes, and no calls. See accounts/demo.py and DEPLOY.md.
+DEMO_MODE = os.environ.get('DEMO_MODE') == '1'
+DEMO_RESET_HOUR_UTC = int(os.environ.get('DEMO_RESET_HOUR_UTC', '8'))   # 08:00 UTC = 3 am US Eastern
+# The built page (npm run build) served by Django from the same address, so the app needs only one server.
+FRONTEND_DIST = Path(os.environ.get('FRONTEND_DIST') or (REPO_DIR / 'frontend' / 'dist'))
 
 INSTALLED_APPS = [
     'daphne',
@@ -46,7 +58,9 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'falcon.health.HealthzMiddleware',          # /healthz for the host's health check (before the host/HTTPS checks)
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -57,6 +71,7 @@ MIDDLEWARE = [
     'accounts.middleware.AppStateMiddleware',
     'accounts.middleware.PrivacyHeadersMiddleware',
     'axes.middleware.AxesMiddleware',
+    'accounts.demo.DemoGuardMiddleware',
 ]
 
 ROOT_URLCONF = 'falcon.urls'
@@ -101,7 +116,10 @@ if SESSION_COOKIE_SECURE:
 CSRF_COOKIE_SAMESITE = 'Strict'
 CSRF_COOKIE_HTTPONLY = False          # the page reads it and sends it back as X-CSRFToken
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
-CSRF_TRUSTED_ORIGINS = ['http://127.0.0.1:5175', 'http://localhost:5175']
+CSRF_TRUSTED_ORIGINS = ['http://127.0.0.1:5175', 'http://localhost:5175', 'http://127.0.0.1:8002', 'http://localhost:8002',
+                        *_env_list('CSRF_TRUSTED_ORIGINS')]
+if os.environ.get('RENDER_EXTERNAL_HOSTNAME'):
+    CSRF_TRUSTED_ORIGINS.append(f"https://{os.environ['RENDER_EXTERNAL_HOSTNAME']}")
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = 'no-referrer'
 X_FRAME_OPTIONS = 'DENY'
@@ -121,6 +139,11 @@ USE_I18N = False
 USE_TZ = True
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+            'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'}}
+# WhiteNoise serves the built page's files (/assets/..., icons) from the site root.
+WHITENOISE_ROOT = FRONTEND_DIST if FRONTEND_DIST.is_dir() else None
+WHITENOISE_MAX_AGE = 3600
 
 # Messages and secrets never go to the logs.
 LOGGING = {'version': 1, 'disable_existing_loggers': False, 'handlers': {'console': {'class': 'logging.StreamHandler'}},

@@ -283,12 +283,12 @@ def reports(me):
             for r in Report.objects.filter(resolved=False, message__chat__members__user__team_id=me.team_id).select_related('message').distinct().order_by('-id')]
 
 
-def seed_demo():
+def seed_demo(emails=('coach.demo@bgsu.edu', 'jordan.demo@bgsu.edu', 'taylor.demo@bgsu.edu')):
     """Synthetic demo chats: "Wide Receivers" (coach, Jordan, Taylor) and coach <-> Jordan. Only when there are none."""
     if Chat.objects.exists():
         return 0
     from accounts.models import email_key
-    found = {e: User.objects.filter(email_key=email_key(e)).first() for e in ('coach.demo@bgsu.edu', 'jordan.demo@bgsu.edu', 'taylor.demo@bgsu.edu')}
+    found = {e: User.objects.filter(email_key=email_key(e)).first() for e in emails}
     coach, jordan, taylor = found.values()
     if not (coach and jordan and taylor):
         return 0

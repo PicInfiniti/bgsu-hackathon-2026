@@ -11,6 +11,9 @@ from channels.routing import ProtocolTypeRouter, URLRouter  # noqa: E402
 from django.urls import path  # noqa: E402
 
 from chat.consumers import ChatConsumer  # noqa: E402
+from falcon.demo_reset import start_nightly_reset  # noqa: E402
+
+start_nightly_reset()  # online demo only (DEMO_MODE=1): fresh made-up data every night
 
 # The socket is signed in with the same Django session cookie; the consumer checks the origin and membership.
 application = ProtocolTypeRouter({

@@ -2,7 +2,10 @@
 // The support email is a blank template: it never includes notes, player names or app data.
 const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export const SUPPORT_TO = ['salmah@bgsu.edu', 'moghadm@bgsu.edu'];
+import { DEMO } from './demo-mode.js';
+
+// No support addresses in the public online demo.
+export const SUPPORT_TO = DEMO ? [] : ['salmah@bgsu.edu', 'moghadm@bgsu.edu'];
 export const SUPPORT_SUBJECT = 'Falcon Follow-up Support Request';
 export const SUPPORT_BODY = [
   'Hi,', '',
@@ -47,8 +50,8 @@ export function renderHelp(root, { replayTour }) {
         <button type="button" class="secondary compact" data-replay-tour="coach">Replay welcome tour</button>
         <button type="button" class="secondary compact" data-replay-tour="film">Replay Film room tour</button>
         <button type="button" class="secondary compact" data-replay-tour="playboard">Replay Playboard tour</button></section>
-      <section class="panel settings-card"><h3>Contact support</h3><p class="muted">Opens your email app with a short form: the page, the steps, and what you expected compared with what happened. Nothing from your notebook is added. Please don't paste notes or player names.</p>
-        <a class="primary compact support-link" href="${supportMailto()}">Email support</a><p class="muted small">To: ${SUPPORT_TO.map(esc).join(', ')}</p></section>
+      ${DEMO ? '' : `<section class="panel settings-card"><h3>Contact support</h3><p class="muted">Opens your email app with a short form: the page, the steps, and what you expected compared with what happened. Nothing from your notebook is added. Please don't paste notes or player names.</p>
+        <a class="primary compact support-link" href="${supportMailto()}">Email support</a><p class="muted small">To: ${SUPPORT_TO.map(esc).join(', ')}</p></section>`}
     </aside>
   </div>`;
   root.onclick = (e) => { const b = e.target.closest('[data-replay-tour]'); if (b) replayTour(b.dataset.replayTour); };

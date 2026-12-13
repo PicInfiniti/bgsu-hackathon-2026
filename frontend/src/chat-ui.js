@@ -1,6 +1,7 @@
 // Team chat (coach and player versions). The server decides who may see what: this page only
 // shows what /api/chat returns. Live updates come over a WebSocket; if it drops, we poll.
 import { createCalls } from './calls.js';
+import { DEMO } from './demo-mode.js';
 
 const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -76,8 +77,8 @@ export function mountChat(el, { me, api, notify, onUnread = () => {}, openAttach
     const blocked = other && people.find(p => p.id === other.id)?.blocked;
     $('[data-thread]').innerHTML = `<header class="chat-head"><button type="button" class="chat-back" data-back aria-label="Back to chats">←</button>
         <div><h3>${esc(current.title)}</h3><small>${current.kind === 'group' ? `${current.members.length} members · ${esc(current.members.map(m => m.id === me.id ? 'You' : m.name).join(', '))}` : esc(other?.role === 'coach' ? 'Coach' : 'Player')}</small></div>
-        <button type="button" class="chat-call" data-call-start="voice" aria-label="Voice call" title="Voice call">📞</button>
-        <button type="button" class="chat-call" data-call-start="video" aria-label="Video call" title="Video call">🎥</button>
+        ${DEMO ? '' : `<button type="button" class="chat-call" data-call-start="voice" aria-label="Voice call" title="Voice call">📞</button>
+        <button type="button" class="chat-call" data-call-start="video" aria-label="Video call" title="Video call">🎥</button>`}
         <details class="chat-menu"><summary aria-label="Chat options">⋯</summary><div>
           ${current.kind === 'group' && current.owner ? '<button type="button" data-rename>Rename group</button>' : ''}
           ${current.can_add ? '<button type="button" data-add>Add people</button>' : ''}

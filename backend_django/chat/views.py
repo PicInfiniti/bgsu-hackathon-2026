@@ -54,6 +54,9 @@ def call_config(request):
     if os.environ.get('CALL_TURN_URL'):
         servers.append({'urls': os.environ['CALL_TURN_URL'], 'username': os.environ.get('CALL_TURN_USERNAME', ''),
                         'credential': os.environ.get('CALL_TURN_PASSWORD', '')})
+    from accounts import demo
+    if demo.on():
+        return Response({'ice_servers': [], 'max_people': MAX_CALL, 'disabled': demo.CALLS_OFF})
     return Response({'ice_servers': servers, 'max_people': MAX_CALL})
 
 

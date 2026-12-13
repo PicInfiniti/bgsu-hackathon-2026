@@ -64,6 +64,10 @@ class Calls:
         members = await database_sync_to_async(service.member_ids)(chat_id)
         call = self.live.get(chat_id)
         if kind == 'call.start':
+            from accounts import demo
+            if demo.on():
+                await reply({'type': 'call.error', 'message': demo.CALLS_OFF})
+                return
             if call:
                 await reply({'type': 'call.error', 'message': 'A call is already going on in this chat. Join it instead.'})
                 return

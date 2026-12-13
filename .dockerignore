@@ -1,0 +1,22 @@
+# Never send secrets, local databases, uploads or real data into the image.
+.git
+**/.env
+**/.env.*
+backend/.env
+**/aivana.api
+**/*.sqlite3
+**/*.sqlite3-*
+**/*.db
+data/film
+backend_django/falcon_files
+backend_django/staticfiles
+backend/*_files
+sources
+docs
+tests
+**/node_modules
+frontend/dist
+.venv
+venv
+**/__pycache__
+**/.pytest_cache

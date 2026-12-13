@@ -15,9 +15,15 @@ from rest_framework.response import Response
 from backend.core import DEMO
 
 from .models import TOUR_STATES, TOURS_BY_ROLE, Invite, User, email_key
+from . import demo
 from .permissions import IsCoach
 
 DEMO_ALIAS = {'coach': 'coach.demo@bgsu.edu', 'player': 'jordan.demo@bgsu.edu'}
+
+
+def demo_alias(role):
+    from . import demo
+    return (demo.DEMO_EMAILS if demo.on() else DEMO_ALIAS)['player' if role == 'player' else 'coach']
 
 
 def demo_login_enabled():
@@ -49,7 +55,26 @@ def body(request):
 def health(request):
     from backend import security
     return JsonResponse({'ok': True, 'aivana_configured': bool(os.environ.get('AIVANA_API_KEY')),
-                         'encryption': security.encryption_enabled(), 'private_mode': security.private_mode(), 'server': 'django'})
+                         'encryption': security.encryption_enabled(), 'private_mode': security.private_mode(), 'server': 'django',
+                         'demo': demo.on()})
+
+
+@require_POST
+@csrf_protect
+def demo_view(request):
+    """Online demo only: "View as coach" / "View as player" sign in to the made-up demo accounts, no password."""
+    if not demo.on():
+        return detail('Not found.', 404)
+    data = body(request) or {}
+    role = data.get('role')
+    if role not in ('coach', 'player'):
+        return detail('Choose coach or player.', 422)
+    user = User.objects.filter(email_key=email_key(demo_alias(role)), is_active=True).first()
+    if user is None:
+        return detail('The demo is being reset. Try again in a minute.', 503)
+    user.backend = 'accounts.backends.EmailBackend'
+    login(request, user)
+    return JsonResponse({'user': user.public()})
 
 
 @require_GET
@@ -67,7 +92,7 @@ def login_view(request):
         return detail('Enter your email and password.', 422)
     email, password, wanted = data['email'], data['password'], data.get('role')
     if demo_login_enabled() and email.strip().lower() == 'demo' and password == 'demo':
-        user = User.objects.filter(email_key=email_key(DEMO_ALIAS['player' if wanted == 'player' else 'coach']), is_active=True).first()
+        user = User.objects.filter(email_key=email_key(demo_alias(wanted)), is_active=True).first()
         if user is None:
             return detail('The demo accounts are missing. Run: python manage.py migrate', 503)
         user.backend = 'accounts.backends.EmailBackend'
