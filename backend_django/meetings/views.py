@@ -14,6 +14,7 @@ from ai.usage import feature
 
 from . import store
 from ai.status import error_response, friendly
+from backend.attribution import flag_attribution
 
 
 def body(request):
@@ -111,6 +112,7 @@ def extract(request):
                 warnings = list(dict.fromkeys(warnings + errors))
                 warnings.append('Some records require correction. Unmatched players and invalid source quotes cannot be saved.')
         items = annotate_shared_records(items, meeting, players)
+        flag_attribution(items, meeting['note'], players)  # "Check who this is about": marked for the coach, never removed
         run_id = store.capture_extraction(meeting, items, warnings, origin, raw_outputs)
         return Response({'items': items, 'warnings': warnings, 'origin': origin, 'extraction_id': run_id, 'schema_version': 2})
     except ValueError as error:
