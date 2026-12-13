@@ -24,6 +24,7 @@ import { createNoteEditor, NOTEBOOK_LABELS, NOTEBOOK_HINTS } from './notes-edito
 import { createSchedule, createMiniCalendar, audienceLabel } from './schedule-view.js';
 import { createAskPanel } from './ask-panel.js';
 import { createBell } from './bell.js';
+import { aiError, mountAiStatus } from './ai-status.js';
 import { clockLabel, dayLabel, shortDate } from './calendar-math.js';
 import { statusChip, matchPlayersInText } from './player-status.js';
 import { createFilmRoom } from './film-room.js';
@@ -98,7 +99,7 @@ document.querySelector('#app').innerHTML = `
     </nav>
   </aside>
   <div class="shell">
-    <header class="topbar"><div><h1 id="page-title">Home</h1><p id="page-date"></p></div><div class="header-actions"><label class="mode-control">Mode <select id="mode"><option value="demo">Demo · no AI calls</option><option value="live">Live · Aivana</option></select></label><button class="secondary new-note-button" id="new-note" type="button">${icon('plus')} New note</button><button class="ask-button" id="open-ask" data-open-ask type="button" aria-label="Ask Aivana">✦ Ask Aivana</button><button class="bell-button" id="bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="bell-count" hidden></span></button><button type="button" class="profile-link profile-button" id="profile-button" aria-haspopup="menu" aria-label="Profile">${icon('user')}</button></div></header>
+    <header class="topbar"><div><h1 id="page-title">Home</h1><p id="page-date"></p></div><div class="header-actions"><label class="mode-control">Mode <select id="mode"><option value="demo">Demo · no AI calls</option><option value="live">Live · Aivana</option></select></label><button class="secondary new-note-button" id="new-note" type="button">${icon('plus')} New note</button><button class="ask-button" id="open-ask" data-open-ask type="button" aria-label="Ask Aivana">✦ Ask Aivana</button><span class="ai-status-slot" id="ai-status" aria-live="polite"></span><button class="bell-button" id="bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="bell-count" hidden></span></button><button type="button" class="profile-link profile-button" id="profile-button" aria-haspopup="menu" aria-label="Profile">${icon('user')}</button></div></header>
     <div id="status-toast" class="status-toast" role="status" aria-live="polite" hidden><span id="status-toast-text"></span><button class="icon-button" id="close-status-toast" aria-label="Dismiss notification">×</button></div>
     <main>
       <div id="message" role="status" aria-live="polite" hidden></div>
@@ -216,7 +217,11 @@ async function api(path, body, method = 'POST') {
   if (res.status === 401) { location.replace('/login'); throw Error('Please sign in.'); }
   if (res.status === 204) return null;
   let data; try { data = await res.json(); } catch { throw Error('Backend unavailable or returned an invalid response. Start FastAPI on port 8001.'); }
-  if (!res.ok) throw Error(typeof data.detail === 'string' ? data.detail : 'Request could not be completed. Check the meeting fields.');
+  if (!res.ok) {
+    const error = aiError(data, 'Request could not be completed. Check the meeting fields.');
+    if (error.aiOff) window.dispatchEvent(new CustomEvent('falcon:ai-off', { detail: data })); // the header shows "AI off" + Retry
+    throw error;
+  }
   return data;
 }
 function capture() {
@@ -268,7 +273,7 @@ function renderReview() {
     return `<article class="shared-review-card"><div class="shared-card-heading"><div><span class="record-origin">${escape(meetingTypeLabel(current.meeting_type))}</span><h3>Shared ${escape(i.kind)} · ${escape(group.label)}</h3></div><span class="badge">${group.members.length} players</span></div><div class="draft-flags">${warnings ? `<span class="badge overdue">${warnings} player item${warnings === 1 ? '' : 's'} need a second look</span>` : ''}${i.sensitive ? '<span class="badge sensitive">Sensitive topic</span>' : ''}</div><p class="shared-player-names">${group.members.map(item => escape(name(item.player_id))).join(' · ')}</p><p class="shared-record-text">${escape(i.text)}</p><p class="shared-record-meta">${escape(i.skill)}${i.topic ? ` · ${escape(i.topic)}` : ''}${i.due_date ? ` · Due ${escape(i.due_date)}` : ''}</p><blockquote>${escape(i.quote)}</blockquote><button class="text-button" type="button" data-highlight="${group.indexes[0]}">Highlight in original note</button><p class="shared-review-hint">One shared statement, ${group.members.length} player items. Expand to review confidence, warnings, or change an individual player's version.</p><details data-review-group="${escape(key)}" ${issues || warnings || expanded.has(key) ? 'open' : ''}><summary>Review / edit each player${issues ? ' · Corrections required' : ''}</summary>${group.indexes.map(n => cards[n]).join('')}<button class="secondary compact" type="button" data-regroup-review>Update shared cards</button></details></article>`;
   }).map(x => typeof x === 'string' ? {bucket: 'shared', html: x} : x);
   const reviewCards = reviewSections(sectioned, current.attendees);
-  review.innerHTML = `${warnings}<div class="review-summary"><strong>${groups.length} card${groups.length === 1 ? '' : 's'} · ${draft.length} player items to check</strong><span>${origin === 'demo' ? 'Prepared samples · not AI' : origin === 'manual' ? 'Added by hand or from a Recap' : 'Aivana drafts · check every field'}</span></div><div class="review-source-preview"><strong>Original note · highlighted evidence</strong><div id="highlighted-source">${highlightSource(current.note, draft[highlightedDraft]?.quote)}</div></div><div class="draft-list">${reviewCards}</div><button class="secondary full" data-add-record type="button">Add another</button><div class="review-footer"><label class="approval"><input id="approved" type="checkbox" ${blocked ? 'disabled' : ''}>I reviewed the player, meaning, source, deadline, and warnings for every item.</label><button id="save" class="primary full" disabled>Approve & save meeting</button></div>`;
+  review.innerHTML = `${warnings}<div class="review-summary"><strong>${groups.length} card${groups.length === 1 ? '' : 's'} · ${draft.length} player items to check</strong><span>${origin === 'demo' ? 'Prepared samples · not AI' : origin === 'code' ? 'Found by code · AI is off · check every item' : origin === 'manual' ? 'Added by hand or from a Recap' : 'Aivana drafts · check every field'}</span></div><div class="review-source-preview"><strong>Original note · highlighted evidence</strong><div id="highlighted-source">${highlightSource(current.note, draft[highlightedDraft]?.quote)}</div></div><div class="draft-list">${reviewCards}</div><button class="secondary full" data-add-record type="button">Add another</button><div class="review-footer"><label class="approval"><input id="approved" type="checkbox" ${blocked ? 'disabled' : ''}>I reviewed the player, meaning, source, deadline, and warnings for every item.</label><button id="save" class="primary full" disabled>Approve & save meeting</button></div>`;
 }
 /** Review sections: one per player, then shared group feedback, then unassigned feedback. */
 function reviewBucket(item) { return item.player_ids?.length && !item.player_id ? 'shared' : item.player_id || 'unassigned'; }
@@ -474,7 +479,9 @@ $('#meeting-form').addEventListener('submit', async e => {
     }
     const meeting = capture(); validMeeting(meeting); busy = true; $('#extract').disabled = true; $('#extract').textContent = 'Extracting…'; notify('');
     $('#meeting-form').querySelectorAll('input,select,textarea').forEach(el => el.disabled = true); $('#sample').disabled = true; $('#mode').disabled = true;
+    try { localStorage.setItem('falcon.lastMeetingNote.v1', JSON.stringify(meeting)); } catch { /* the form keeps the text too */ } // the coach's words are kept before any AI call
     const result = await api('/extract', {...meeting,mode});
+    if (result.origin === 'code') window.dispatchEvent(new CustomEvent('falcon:ai-off'));
     draft = result.items.sort((a,b) => reviewPriority(a)-reviewPriority(b)); origin = result.origin;
     extractionId = result.extraction_id; extractionWarnings = result.warnings || []; highlightedDraft = 0;
     renderReview(); notify(draft.length ? 'Check every item before saving.' : 'No homework found. Change the note and try again.');
@@ -842,6 +849,11 @@ var strategyRoom = initializeStrategy($('#strategy'), {players: demo.players, ap
 const filmRoom = createFilmRoom($('#film-root'), {api, notify, players: demo.players, getMode: () => mode, openReviewDraft, openPlayer: (id) => openPlayerTimeline(id), onChanged: () => refreshHomeData()});
 const bell = createBell($('#bell'), {api, notify, openLink, getSettings: () => settings, saveSettings});
 $('#open-ask').addEventListener('click', () => askPanel.toggle());
+let aiStorage = null; try { aiStorage = window.localStorage; } catch { /* fine */ }
+const aiStatus = mountAiStatus($('#ai-status'), { api, role: 'coach', storage: aiStorage, openUsage: () => { switchView('settings'); setTimeout(() => document.querySelector('[data-usage]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); },
+  onChange: (status) => askPanel?.setAiStatus?.(status) });
+document.addEventListener('click', e => { if (e.target.closest('.ai-off-banner [data-open-ai-usage]')) { switchView('settings'); setTimeout(() => document.querySelector('[data-usage]')?.scrollIntoView({ block: 'center' }), 300); } });
+window.falconAiStatus = aiStatus;
 $('#new-note').addEventListener('click', () => { switchView('desk'); editor.reset({notebook: ['personal', 'player_meetings', 'team_strategy'].includes(notebookFilter) ? notebookFilter : 'personal', folder_id: folderFilter && folderFilter !== 'none' ? folderFilter : ''}); editor.focus(); });
 $('#new-meeting').addEventListener('click', newMeeting);
 document.addEventListener('click', e => {

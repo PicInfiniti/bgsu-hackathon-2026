@@ -272,3 +272,22 @@ def enrich_demo(items, meeting, players):
 
 def applies_to(item, player_id):
     return item.get('player_id') == player_id or player_id in item.get('player_ids', [])
+
+
+def code_extract(meeting, players):
+    """Homework drafts found by code only (when AI is off): a sentence that names an attending player and asks
+    for something. Every draft is low confidence and says it came from code, so the coach checks it or adds by hand."""
+    from .coach_logic import ACTION_CUE, players_in_text, sentences
+    attending = [p for p in players if p['id'] in meeting['attendees']]
+    prepared = []
+    for line in sentences(meeting['note']):
+        named = players_in_text(line, attending)
+        if not named or not ACTION_CUE.search(line):
+            continue
+        for p in named[:3]:
+            prepared.append({'player_id': p['id'], 'kind': 'action', 'text': line, 'skill': 'Not Specified', 'quote': line, 'due_date': None})
+    items = enrich_demo(prepared, meeting, attending)
+    for item in items:
+        item['confidence'] = 'low'
+        item['warnings'] = item['warnings'] + ['Found by code while AI is off. Check the player, the homework and the date.']
+    return items

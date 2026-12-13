@@ -1,7 +1,7 @@
 """Server-side access rules for /api/ (the same rules as the FastAPI version):
 
 - Not signed in: only /api/health, /api/auth/* and public film-pack links (/api/pack/...).
-- Player: only /api/auth/*, /api/me/*, /api/chat/* (and the video of a film shared with them, added with film).
+- Player: only /api/auth/*, /api/me/*, /api/chat/*, GET /api/ai/status (and the video of a film shared with them, added with film).
 - Coach: everything.
 Each view also checks its own role, so this is a second line of defence, not the only one.
 """
@@ -28,7 +28,7 @@ class ApiAccessMiddleware:
             return JsonResponse({'detail': 'Please sign in.'}, status=401)
         if user.role == 'coach':
             return self.get_response(request)
-        if path.startswith(PLAYER_PREFIX):
+        if path.startswith(PLAYER_PREFIX) or (path == '/api/ai/status' and request.method == 'GET'):
             return self.get_response(request)
         if path == '/api/me' or path.startswith('/api/me/'):
             if not user.player_id:

@@ -71,3 +71,9 @@ $bar: 64px;
   .workspace-app { button, select, summary, .chat-invite { min-height: 44px; } }
   .pa-signout, .pa-link { min-height: 44px; }
 }
+
+// Phone: Ask Aivana opens as a full screen above the tab bar and the note switcher, so its input is never covered.
+@media (max-width: 760px) {
+  .ask-panel:not([hidden]) { z-index: 400; width: 100vw; max-height: none; top: 0; bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
+  body:has(.ask-panel:not([hidden])) .input-switch, body:has(.ask-panel:not([hidden])) .quick-note-fab { display: none !important; }
+}

@@ -13,6 +13,7 @@ from backend.grouping import annotate_shared_records
 from ai.usage import feature
 
 from . import store
+from ai.status import error_response, friendly
 
 
 def body(request):
@@ -86,7 +87,13 @@ def extract(request):
                 try:
                     with feature('Extraction', request.user):
                         payload = aivana.extract(meeting, players, errors=errors)  # names are pseudonymized inside; Private mode blocks it
-                except aivana.AivanaError:
+                except aivana.AivanaError as error:
+                    if not attempt and error.kind in aivana.OFF_KINDS:
+                        # AI is off (out of tokens, busy, key, down): code-only drafts plus adding by hand; the note is kept.
+                        from backend.extraction import code_extract
+                        items, origin, errors = code_extract(meeting, players), 'code', None
+                        warnings = [friendly(error), 'These drafts were found by code, not AI. Check each one, or add homework by hand.' if items else 'No homework was found by code. Add homework by hand.']
+                        break
                     if not attempt:
                         raise
                     warnings.append('The corrective extraction failed. Review the first drafts and correct or remove flagged records.')
@@ -109,7 +116,7 @@ def extract(request):
     except ValueError as error:
         return Response({'detail': str(error)}, status=422)
     except aivana.AivanaError as error:
-        return Response({'detail': str(error)}, status=error.status)
+        return error_response(error)
 
 
 @api_view(['GET'])

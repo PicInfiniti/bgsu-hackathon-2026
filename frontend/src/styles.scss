@@ -126,3 +126,17 @@ footer { display: flex; gap: 15px; justify-content: space-between; border-top: 1
   body:has(#desk:not([hidden]) .note-editor) .demo-banner, body:has(.pa-input-switch) .demo-banner { bottom: calc(136px + env(safe-area-inset-bottom)) !important; }
   .input-switch .input-mode { min-height: 52px; font-size: .78rem; }
 }
+
+// AI off: banner in place of an AI answer, and the header pill
+.ai-off-banner { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; margin: 8px 0; border-radius: 12px; background: #fff6ec; border: 1px solid #f2c9a4; color: #4f2c1d;
+  strong { display: block; font-weight: 700; } p { margin: 4px 0 0; font-size: .88rem; } a, .link-button { color: #b33d00; font-weight: 700; }
+  .link-button { background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+  .ai-off-mark { font-size: 1.2rem; color: #b5a796; } > button { margin-left: auto; flex: 0 0 auto; } }
+.ai-status-slot { display: inline-flex; align-items: center; }
+.ai-pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 4px 3px 10px; font-size: .78rem; font-weight: 700; white-space: nowrap;
+  button { border: 0; background: #fff; border-radius: 999px; padding: 4px 10px; font: inherit; cursor: pointer; min-height: 30px; }
+  &.off { background: #f3e4e1; color: #8a2a1c; } .ai-dot { width: 8px; height: 8px; border-radius: 50%; background: #c62828; }
+  &.warn { background: #fff1d6; color: #7a4b00; .ai-pill-text { background: none; padding: 4px 2px; } } &.warn.level-95 { background: #ffe0cc; color: #8a2a1c; } }
+.ask-ai-off { margin: 0 0 8px; }
+.ai-pill .ai-short { display: none; }
+@media (max-width: 760px) { .ai-pill { font-size: .7rem; padding-left: 8px; .ai-long { display: none; } .ai-short { display: inline; } button { min-height: 36px; padding: 4px 8px; } } }

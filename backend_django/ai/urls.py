@@ -1,6 +1,6 @@
 from django.urls import path, re_path
 
-from . import views
+from . import status, views
 
 urlpatterns = [
     path('api/notes/transcribe', views.transcribe),
@@ -11,4 +11,5 @@ urlpatterns = [
     re_path(r'^api/players/(?P<player_id>[^/]+)/prep$', views.prep),
     path('api/voice/separate', views.voice_separate),
     path('api/ai-usage', views.ai_usage),
+    path('api/ai/status', status.status_view),
 ]

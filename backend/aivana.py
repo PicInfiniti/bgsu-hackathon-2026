@@ -2,6 +2,7 @@
 import contextvars
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 
@@ -11,10 +12,42 @@ from .security import Pseudonymizer, private_mode
 
 
 
+# Why AI is off, in four kinds the app can explain: out_of_tokens (402, credits/quota, or the coach's own budget used up),
+# busy (429, with Retry-After), key (401/403, or no key set) and unavailable (timeout, network, 5xx).
+KIND_BY_STATUS = {402: 'out_of_tokens', 429: 'busy', 401: 'key', 403: 'key', 504: 'unavailable', 422: 'request'}
+OUT_OF_CREDIT = re.compile(r'credit|quota|insufficient|balance|out of tokens|billing|payment required', re.I)
+OFF_KINDS = ('out_of_tokens', 'busy', 'key', 'unavailable')
+
+
 class AivanaError(Exception):
-    def __init__(self, message, status=502):
+    def __init__(self, message, status=502, kind=None, retry_after=None):
         super().__init__(message)
         self.status = status
+        self.kind = kind or KIND_BY_STATUS.get(status, 'unavailable' if status >= 500 else 'request')
+        self.retry_after = retry_after
+
+
+# The last time Aivana could not be used (kind and time); cleared by the next call that gets through.
+ai_state = {'kind': None, 'at': None, 'retry_after': None}
+_send_guards = []
+
+
+def before_send(fn):
+    """fn() runs before every Aivana call and may raise AivanaError to stop it (the coach's token budget)."""
+    if fn not in _send_guards:
+        _send_guards.append(fn)
+
+
+def _mark(kind=None, retry_after=None):
+    import time
+    ai_state.update(kind=kind, at=time.time() if kind else None, retry_after=retry_after)
+
+
+def retry_after_seconds(value):
+    try:
+        return max(1, min(3600, int(str(value).strip())))
+    except (TypeError, ValueError):
+        return None
 
 
 # Token use: every finished call is reported to the listeners (the Django app stores it). Only numbers are reported:
@@ -103,7 +136,9 @@ def protect(body):
 
 def open_request(endpoint, body):
     if private_mode():
-        raise AivanaError('Private mode is on, so nothing is sent to Aivana. Turn it off in Settings → Privacy to use AI features.', 403)
+        raise AivanaError('Private mode is on, so nothing is sent to Aivana. Turn it off in Settings → Privacy to use AI features.', 403, kind='private')
+    for guard in _send_guards:
+        guard()  # stops the call before anything is sent (for example: the coach's token budget is used up)
     body, pseudo = protect(body)
     sent_chars = len(json.dumps(body, ensure_ascii=False))
     return _Unmasked(_send(endpoint, body), pseudo, endpoint, sent_chars)
@@ -112,22 +147,45 @@ def open_request(endpoint, body):
 def _send(endpoint, body):
     key = os.environ.get('AIVANA_API_KEY', '')
     if not key:
-        raise AivanaError('Set AIVANA_API_KEY in the backend environment, then restart the backend.', 503)
+        _mark('key')
+        raise AivanaError('Set AIVANA_API_KEY in the backend environment, then restart the backend.', 503, kind='key')
     req = urllib.request.Request(API + endpoint, data=json.dumps(body, ensure_ascii=False).encode('utf-8'), headers={'X-API-Key': key, 'Content-Type': 'application/json'}, method='POST')
     try:
-        return urllib.request.urlopen(req, timeout=75)
+        response = urllib.request.urlopen(req, timeout=75)
     except urllib.error.HTTPError as error:
-        messages = {401: 'Aivana key is invalid or expired.', 403: 'Aivana refused this request. Check key permissions and workspace limits.', 402: 'Aivana token balance is empty.', 422: 'Aivana rejected the request schema.', 429: 'Aivana rate limit reached. Wait before trying again.'}
-        if error.code == 403:
-            try:
-                detail = json.loads(error.read(16384)).get('error')
-                if isinstance(detail, dict) and detail.get('bucket') == 'max_output_tokens':
-                    messages[403] = 'The requested output tokens exceed the Aivana workspace limit. Reduce the request token budget.'
-            except (ValueError, AttributeError, OSError):
-                pass
-        raise AivanaError(messages.get(error.code, 'Aivana could not complete the request. Try again later.'), error.code if error.code in messages else 502) from None
-    except (urllib.error.URLError, TimeoutError):
-        raise AivanaError('Could not reach Aivana. Check the backend connection and try again.', 504) from None
+        raise http_error(error.code, _read_error(error), error.headers.get('Retry-After') if error.headers else None) from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        _mark('unavailable')
+        raise AivanaError('Could not reach Aivana. Check the backend connection and try again.', 504, kind='unavailable') from None
+    _mark(None)
+    return response
+
+
+def _read_error(error):
+    try:
+        return error.read(16384).decode('utf-8', 'replace')
+    except (AttributeError, OSError, ValueError):
+        return ''
+
+
+def http_error(code, text='', retry_after=None):
+    """One Aivana HTTP error → AivanaError with a kind. Never includes the key or the request."""
+    messages = {401: 'Aivana key is invalid or expired.', 403: 'Aivana refused this request. Check key permissions and workspace limits.', 402: 'Aivana token balance is empty.', 422: 'Aivana rejected the request schema.', 429: 'Aivana rate limit reached. Wait before trying again.'}
+    kind = KIND_BY_STATUS.get(code, 'unavailable' if code >= 500 else 'request')
+    if code == 403:
+        try:
+            detail = json.loads(text).get('error')
+            if isinstance(detail, dict) and detail.get('bucket') == 'max_output_tokens':
+                messages[403], kind = 'The requested output tokens exceed the Aivana workspace limit. Reduce the request token budget.', 'request'
+        except (ValueError, AttributeError):
+            pass
+    if code == 402 or (code in (400, 403, 429) and OUT_OF_CREDIT.search(text or '')):
+        code, kind = 402, 'out_of_tokens'
+    wait = retry_after_seconds(retry_after) if kind == 'busy' else None
+    if kind in OFF_KINDS:
+        _mark(kind, wait)
+    status = code if code in messages else (503 if code >= 500 else 502)
+    return AivanaError(messages.get(code, 'Aivana could not complete the request. Try again later.'), status, kind=kind, retry_after=wait)
 
 
 def extract(meeting, players, errors=None):

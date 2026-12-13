@@ -1,0 +1,107 @@
+"""When AI can't be used: friendly answers, the coach's budget stop, and the small "AI off" status for the header.
+
+Kinds: out_of_tokens (Aivana credits empty or the coach's own budget used up), busy (rate limit, Retry-After),
+key (key missing, invalid or not allowed) and unavailable (timeout, network, Aivana down). Notes are never lost:
+every AI feature saves or keeps the coach's text before it calls Aivana, and the rest of the app keeps working.
+"""
+import time
+
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
+from backend import aivana
+
+FRIENDLY = {
+    'out_of_tokens': 'Aivana is out of tokens for now. Your notes are safe. You can keep working without AI.',
+    'busy': 'Aivana is busy right now. Your notes are safe. Try again in a moment.',
+    'key': "AI can't connect: the Aivana key needs attention. Your notes are safe. You can keep working without AI.",
+    'unavailable': "Aivana isn't answering right now. Your notes are safe. You can keep working without AI.",
+}
+PLAYER_TEXT = "AI help isn't available right now. Your notes are safe."
+BUDGET_USED = "Aivana is out of tokens for now: this month's AI budget in Settings is used up. Your notes are safe. You can keep working without AI."
+NOTICE_AT = (80, 95, 100)
+STATE_TTL = 15 * 60  # an AI-off state older than this is forgotten (the next call finds out again)
+
+
+def friendly(error):
+    if getattr(error, 'reason', None) == 'budget':
+        return BUDGET_USED
+    text = FRIENDLY.get(getattr(error, 'kind', None))
+    if text and error.kind == 'busy' and error.retry_after:
+        text = f'Aivana is busy right now. Your notes are safe. Try again in {error.retry_after} seconds.'
+    return text or str(error)
+
+
+def error_body(error):
+    kind = getattr(error, 'kind', None)
+    body = {'detail': friendly(error)}
+    if kind in aivana.OFF_KINDS:
+        body.update(ai_off=kind, retry_after=error.retry_after, technical=str(error) if kind != 'out_of_tokens' else None,
+                    reason=getattr(error, 'reason', None))
+    return body
+
+
+def error_response(error):
+    response = Response(error_body(error), status=error.status)
+    if getattr(error, 'retry_after', None):
+        response['Retry-After'] = str(error.retry_after)
+    return response
+
+
+def budget():
+    from notes import service as notes_service
+    from .usage import allowance
+    return allowance(notes_service.settings()['ai_budget'])
+
+
+def budget_guard():
+    """Runs before every Aivana call: at 100% of the coach's allowance nothing is sent."""
+    try:
+        left = budget()
+    except Exception:  # noqa: BLE001 - the guard never blocks AI because of its own trouble
+        return
+    if left['limit'] and left['used'] >= left['limit']:
+        error = aivana.AivanaError(BUDGET_USED, 402, kind='out_of_tokens')
+        error.reason = 'budget'
+        aivana._mark('out_of_tokens')
+        raise error
+
+
+def notice_level(percent):
+    if percent is None:
+        return None
+    return max((n for n in NOTICE_AT if percent >= n), default=None)
+
+
+def current(user):
+    """The header's AI status. Players get only on/off; the coach also gets the budget level."""
+    from backend.security import private_mode
+    from .adapters import sync_private_mode
+    state = dict(aivana.ai_state)
+    if state['at'] and time.time() - state['at'] > STATE_TTL:
+        state = {'kind': None, 'at': None, 'retry_after': None}
+    wait = None
+    if state['kind'] == 'busy' and state['retry_after']:
+        wait = max(0, int(state['at'] + state['retry_after'] - time.time()))
+        if not wait:
+            state['kind'] = None
+    out = {'ai_off': state['kind'], 'retry_after': wait, 'private_mode': sync_private_mode() or private_mode()}
+    if getattr(user, 'role', None) == 'coach':
+        try:
+            left = budget()
+        except Exception:  # noqa: BLE001
+            left = {'limit': None, 'percent_used': None, 'used': 0, 'remaining': None}
+        out.update(percent_used=left['percent_used'], limit=left['limit'], remaining=left['remaining'], notice=notice_level(left['percent_used']))
+        if out['notice'] == 100:
+            out['ai_off'], out['reason'] = 'out_of_tokens', 'budget'
+    out['message'] = (None if not out['ai_off'] else PLAYER_TEXT if getattr(user, 'role', None) != 'coach'
+                      else BUDGET_USED if out.get('reason') == 'budget' else FRIENDLY.get(out['ai_off']))
+    return out
+
+
+@api_view(['GET', 'POST'])
+def status_view(request):
+    """GET: is AI on? POST (Retry): forget the last AI problem, so the next AI action tries Aivana again."""
+    if request.method == 'POST':
+        aivana._mark(None)
+    return Response(current(request.user))

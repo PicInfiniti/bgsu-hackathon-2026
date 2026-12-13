@@ -23,6 +23,7 @@ from ai.usage import feature
 
 from .logic import demo_film_recap, mmss
 from .room import FilmRoom
+from ai.status import error_response
 
 MIME = {'mp4': 'video/mp4', 'm4v': 'video/mp4', 'mov': 'video/quicktime', 'webm': 'video/webm', 'ogv': 'video/ogg', 'ogg': 'video/ogg',
         'avi': 'video/x-msvideo', 'mkv': 'video/x-matroska', 'wmv': 'video/x-ms-wmv', 'flv': 'video/x-flv', 'mpg': 'video/mpeg', 'mpeg': 'video/mpeg'}
@@ -52,7 +53,7 @@ def guard(fn, status=200):
     except ConflictError as error:
         return Response({'detail': str(error)}, status=409)
     except aivana.AivanaError as error:
-        return Response({'detail': str(error)}, status=error.status)
+        return error_response(error)
     except ValueError as error:
         return Response({'detail': str(error)}, status=422)
     return Response(status=204) if status == 204 else Response(result, status=status)

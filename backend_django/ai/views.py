@@ -26,6 +26,7 @@ from backend.preparation import demo_brief, preparation_context
 
 from .adapters import film_room, notebook, store, sync_private_mode
 from .usage import feature
+from .status import error_response, error_body
 
 NOT_FOUND = "I couldn't find that in your notes."
 
@@ -38,7 +39,7 @@ def fail(error):
     if isinstance(error, KeyError):
         return Response({'detail': str(error.args[0]) if error.args else 'Not found.'}, status=404)
     if isinstance(error, aivana.AivanaError):
-        return Response({'detail': str(error)}, status=error.status)
+        return error_response(error)
     return Response({'detail': str(error)}, status=422)
 
 
@@ -298,7 +299,7 @@ def player_ask(request):
     except ValueError as error:
         return Response({'detail': str(error)}, status=422)
     except aivana.AivanaError as error:
-        return Response({'detail': str(error)}, status=error.status)
+        return error_response(error)
 
 
 # ---------- streamed preparation brief ----------
@@ -335,8 +336,8 @@ def prep(request, player_id):
                     for event, payload in aivana.preparation_events(context):
                         yield f'event: {event}\ndata: {json.dumps(payload)}\n\n'
         except (aivana.AivanaError, OSError) as error:
-            message = str(error) if isinstance(error, aivana.AivanaError) else 'The Aivana connection was interrupted. Please retry.'
-            yield f'event: error\ndata: {json.dumps({"message": message})}\n\n'
+            info = error_body(error) if isinstance(error, aivana.AivanaError) else {'detail': 'The Aivana connection was interrupted. Please retry.', 'ai_off': 'unavailable'}
+            yield f'event: error\ndata: {json.dumps({"message": info["detail"], "ai_off": info.get("ai_off"), "retry_after": info.get("retry_after")})}\n\n'
     response = StreamingHttpResponse(events(), content_type='text/event-stream')
     response['Cache-Control'] = 'no-cache'
     return response

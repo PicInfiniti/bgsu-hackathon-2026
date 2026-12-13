@@ -1,3 +1,4 @@
+import { aiOffBanner } from './ai-status.js';
 // "Ask Aivana" side panel (like Copilot in Outlook). All AI calls go through
 // the backend; any change to data shows a confirm card first.
 import { voiceButtonState, startDictation } from './voice.js';
@@ -94,6 +95,7 @@ export function createAskPanel(ctx) {
         <label>From<input type="date" data-filter-from></label><label>To<input type="date" data-filter-to></label>
         <div class="kind-row">${[['action', 'Homework'], ['improvement', 'To improve'], ['praise', 'Praise'], ['observation', 'Observation'], ['skill_check', 'Skill check']].map(([k, l]) => `<label class="check"><input type="checkbox" value="${k}" data-filter-kind> ${l}</label>`).join('')}</div>
         <button type="button" class="text-button" data-scope-reset>Clear choices</button></fieldset></details>
+    <div class="ask-ai-off" data-ask-ai-off hidden></div>
     <div class="ask-messages" data-messages aria-live="polite"></div>
     <div class="ask-chips" data-chips></div>
     <form class="ask-form" data-ask-form><label class="sr-only" for="ask-input">Ask Aivana</label><textarea id="ask-input" rows="2" maxlength="800" placeholder="Ask about your notes, players, homework or what to do next…"></textarea>
@@ -145,6 +147,13 @@ export function createAskPanel(ctx) {
     $('[data-ask-send]').disabled = false;
     if (!outcome.sent) {
       if (outcome.reason === 'busy') { userBubble.remove(); answer.remove(); return; }
+      if (outcome.error?.aiOff) {
+        // AI is off: a friendly banner in place of the answer; the question stays in the box for later
+        answer.innerHTML = aiOffBanner(outcome.error, 'coach');
+        answer.querySelector('[data-ai-retry]').onclick = async () => { await window.falconAiStatus?.retry(); userBubble.remove(); answer.remove(); submit(text); };
+        input.value = text;
+        return;
+      }
       answer.innerHTML = `<p class="answer-error">${esc(outcome.error?.message || 'The message was not sent.')}</p><button type="button" class="secondary compact" data-retry>Retry</button>`;
       answer.querySelector('[data-retry]').onclick = () => { userBubble.remove(); answer.remove(); submit(text); };
       input.value = text; // keep the unsent text
@@ -241,5 +250,13 @@ export function createAskPanel(ctx) {
     if (prompt) submit(prompt);
   }
   function close() { stopMic(); panel.hidden = true; document.body.classList.remove('ask-open'); document.querySelector('[data-open-ask]')?.focus(); }
-  return { open, close, toggle: () => panel.hidden ? open() : close(), refreshChips: () => { if (!panel.hidden) { renderChips(); renderContext(); } }, get isOpen() { return !panel.hidden; } };
+  // When AI is off and the mode is Live, Ask is paused with the reason and a Retry (code answers in Demo/Private still work).
+  function setAiStatus(status) {
+    const box = $('[data-ask-ai-off]'), off = Boolean(status?.ai_off) && getMode() !== 'demo' && !status?.private_mode;
+    box.hidden = !off; box.innerHTML = off ? aiOffBanner(status, 'coach') : '';
+    input.disabled = off; $('[data-ask-send]').disabled = off;
+    input.placeholder = off ? 'Ask Aivana is paused while AI is off.' : 'Ask about your notes, players, homework or what to do next…';
+  }
+  panel.addEventListener('click', e => { if (e.target.closest('[data-ask-ai-off] [data-ai-retry]')) window.falconAiStatus?.retry(); });
+  return { setAiStatus, open, close, toggle: () => panel.hidden ? open() : close(), refreshChips: () => { if (!panel.hidden) { renderChips(); renderContext(); } }, get isOpen() { return !panel.hidden; } };
 }

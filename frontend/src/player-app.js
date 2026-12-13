@@ -6,6 +6,7 @@ import './strategy.scss';
 import { fieldSvg } from './strategy-field.js';
 import { mountChat } from './chat-ui.js';
 import { startTour, shouldStart, tourActive, rememberTour } from './tour.js';
+import { aiError, mountAiStatus } from './ai-status.js';
 import { switchHtml, shortcutMode, readMode, rememberMode, NO_VOICE } from './input-switch.js';
 import { voiceButtonState, startDictation, formatTimer } from './voice.js';
 import './chat.scss';
@@ -51,7 +52,7 @@ export function startPlayerApp(root, user) {
     if (res.status === 401) { location.replace('/login'); throw Error('Please sign in.'); }
     if (res.status === 204) return null;
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw Error(typeof data.detail === 'string' ? data.detail : 'Something went wrong.');
+    if (!res.ok) { const error = aiError(data); if (error.aiOff) window.dispatchEvent(new CustomEvent('falcon:ai-off')); throw error; }
     return data;
   }
   document.title = 'Home | Falcon Follow-up';
@@ -59,7 +60,7 @@ export function startPlayerApp(root, user) {
     <aside class="pa-side"><a class="pa-brand" href="/workspace"><span class="pa-logo">F.</span><span>Falcon<small>Follow-up</small></span></a>
       <nav aria-label="Player pages">${PLAYER_PAGES.map(([id, label]) => `<button type="button" data-page="${id}">${label}${SOON[id] ? ' <small>soon</small>' : ''}</button>`).join('')}</nav>
       <div class="pa-who"><strong data-name>${esc(user.name || user.email)}</strong><small>Player · ${esc(user.email)}</small><button type="button" class="pa-signout" data-signout>Sign out</button></div></aside>
-    <main class="pa-main"><header class="pa-top"><h1 data-title>Home</h1><span class="pa-lock">🔒 Only you and your coach see your homework. Your notes are private to you.</span></header>
+    <main class="pa-main"><header class="pa-top"><h1 data-title>Home</h1><span class="ai-status-slot" data-ai-status aria-live="polite"></span><span class="pa-lock">🔒 Only you and your coach see your homework. Your notes are private to you.</span></header>
       <div class="pa-toast" role="status" hidden></div><section data-content aria-live="polite"></section><section data-chat hidden></section></main></div>`;
   const $ = (s) => root.querySelector(s);
   const toast = (msg, bad) => { const t = $('.pa-toast'); t.textContent = msg; t.className = `pa-toast${bad ? ' bad' : ''}`; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3000); };
@@ -158,6 +159,7 @@ export function startPlayerApp(root, user) {
     catch (error) { $('[data-content]').innerHTML = `<section class="pa-card"><p class="pa-empty">${esc(error.message)}</p></section>`; }
   }
 
+  mountAiStatus(root.querySelector("[data-ai-status]"), { api, role: "player" }); // players see only "AI help isn't available right now"
   root.addEventListener('click', async e => {
     const input = e.target.closest('[data-pa-switch] [data-input]'); if (input) { choosePlayerInput(input.dataset.input); return; }
     const nav = e.target.closest('[data-page]'); if (nav) { stopPlayerVoice(); show(nav.dataset.page); return; }
