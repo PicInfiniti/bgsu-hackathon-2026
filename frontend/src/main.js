@@ -34,6 +34,7 @@ import { createProfileMenu } from './profile-menu.js';
 import { mountTeamPage } from './team-page.js';
 import { mountChat } from './chat-ui.js';
 import './chat.scss';
+import './mobile.scss';
 import { roster, isActive, applyRoster } from './roster-store.js';
 import { SMART_VIEWS, notebookRows, viewCounts, DELETE_FOLDER_TEXT } from './notebook-views.js';
 import { openPlayerForm } from './player-form.js';

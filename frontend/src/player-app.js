@@ -6,6 +6,8 @@ import './strategy.scss';
 import { fieldSvg } from './strategy-field.js';
 import { mountChat } from './chat-ui.js';
 import { startTour, shouldStart, tourActive, rememberTour } from './tour.js';
+import { switchHtml, shortcutMode, readMode, rememberMode, NO_VOICE } from './input-switch.js';
+import { voiceButtonState, startDictation, formatTimer } from './voice.js';
 import './chat.scss';
 import './tour.scss';
 
@@ -83,6 +85,8 @@ export function startPlayerApp(root, user) {
     async notes() {
       const notes = await api('/me/notes');
       return `<section class="pa-card"><p class="pa-help">Private notes for yourself. Your coach can't read them, and they are never sent to AI.</p>
+        <div class="input-switch pa-input-switch" role="tablist" aria-label="How do you want to write? Alt+1 to Alt+4" data-pa-switch>${paSwitch()}</div>
+        <p class="pa-voice-live" data-pa-voice-live aria-live="polite" hidden></p>
         <form class="pa-note-form" data-note-form><label class="sr-only" for="pa-note">New note</label><textarea id="pa-note" rows="3" maxlength="5000" placeholder="Write a note… e.g. what to ask in the next 1-on-1"></textarea><button type="submit" class="pa-btn">Save note</button></form>
         <ul class="pa-list pa-notes">${notes.map(n => `<li><div><p>${esc(n.body).replace(/\n/g, '<br>')}</p><small>${esc(dayLabel(n.updated_at.slice(0, 10)))}</small></div><button type="button" class="pa-x" data-delete-note="${n.id}" aria-label="Delete note">Delete</button></li>`).join('') || '<li class="pa-empty">No notes yet.</li>'}</ul></section>`;
     },
@@ -102,6 +106,36 @@ export function startPlayerApp(root, user) {
         <button type="button" class="pa-btn" data-replay-tour>Replay tour</button></section>`;
     },
   };
+  // Notes input: Type and Voice work for players. Voice uses only the browser's speech recognition (no AI call);
+  // the words land in the box so the player reads them before saving. Pen and Photo are for coach notes for now.
+  let storage = null; try { storage = window.localStorage; } catch { /* fine */ }
+  const voice = voiceButtonState(window);
+  const PA_OFF = { pen: true, photo: true };
+  let paMode = readMode(storage), stopVoice = null, voiceStarted = 0, voiceTick = null;
+  if (PA_OFF[paMode]) paMode = 'type';
+  const paSwitch = () => switchHtml(paMode, { voiceSupported: voice.supported, recording: Boolean(stopVoice), timer: formatTimer(stopVoice ? Date.now() - voiceStarted : 0), off: PA_OFF });
+  const redrawSwitch = () => { const box = root.querySelector('[data-pa-switch]'); if (box) box.innerHTML = paSwitch(); };
+  function stopPlayerVoice() { stopVoice?.(); stopVoice = null; clearInterval(voiceTick); redrawSwitch(); }
+  function choosePlayerInput(mode) {
+    if (PA_OFF[mode]) { toast('Pen and photo notes are for coach notes for now. Type, or tap Voice and talk.', true); return; }
+    rememberMode(storage, mode);
+    if (mode !== 'voice') { stopPlayerVoice(); paMode = mode; redrawSwitch(); $('#pa-note')?.focus(); return; }
+    if (!voice.supported) { toast(NO_VOICE, true); return; }
+    if (stopVoice) { stopPlayerVoice(); return; }
+    paMode = 'voice';
+    const box = $('#pa-note'), live = $('[data-pa-voice-live]'), before = box.value.trimEnd();
+    try {
+      stopVoice = startDictation(window, {
+        onText: (final, interim) => { box.value = [before, final].filter(Boolean).join(before ? '\n' : ''); live.hidden = false; live.textContent = interim ? `Hearing: ${interim}` : 'Listening… tap Voice again to stop.'; },
+        onEnd: () => { live.textContent = 'Read it over, fix anything, then Save note.'; },
+        onError: (message) => { toast(message, true); stopPlayerVoice(); },
+      });
+    } catch (error) { toast(error.message, true); return; }
+    voiceStarted = Date.now(); live.hidden = false; live.textContent = 'Listening… tap Voice again to stop.';
+    voiceTick = setInterval(() => { const l = root.querySelector('.input-mode.recording .im-label'); if (l) l.textContent = formatTimer(Date.now() - voiceStarted); }, 250);
+    redrawSwitch();
+  }
+  document.addEventListener('keydown', e => { const mode = shortcutMode(e); if (mode && page === 'notes') { e.preventDefault(); choosePlayerInput(mode); } });
   const soon = (id) => `<section class="pa-card pa-soon"><h2>${SOON[id][0]}</h2><p>${SOON[id][1]}</p></section>`;
   function filmPlayer(f) {
     if (f.source_type === 'upload' && f.playable) return `<video controls preload="metadata" src="/api/films/${f.id}/stream"></video>`;
@@ -125,7 +159,8 @@ export function startPlayerApp(root, user) {
   }
 
   root.addEventListener('click', async e => {
-    const nav = e.target.closest('[data-page]'); if (nav) { show(nav.dataset.page); return; }
+    const input = e.target.closest('[data-pa-switch] [data-input]'); if (input) { choosePlayerInput(input.dataset.input); return; }
+    const nav = e.target.closest('[data-page]'); if (nav) { stopPlayerVoice(); show(nav.dataset.page); return; }
     if (e.target.closest('[data-replay-tour]')) { runTour(); return; }
     if (e.target.closest('[data-signout]')) { await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {}); location.replace('/login'); return; }
     const del = e.target.closest('[data-delete-note]');

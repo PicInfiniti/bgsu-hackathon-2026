@@ -91,3 +91,11 @@ $brown: #4f2c1d;
   button { border: 0; border-radius: 99px; padding: 11px 18px; font: inherit; font-weight: 700; cursor: pointer; background: #ffffff1f; color: #fff; &[aria-pressed='true'] { background: #fff; color: $brown; } }
   .call-leave { background: #c0392b; } }
 @media (max-width: 760px) { .call-tiles { grid-template-columns: 1fr 1fr; } .call-controls button { padding: 10px 12px; font-size: .85rem; } }
+
+// Phone: tap targets in chat and the people picker are at least 44px.
+@media (max-width: 760px) {
+  .chat-back, .chat-call, .chat-menu summary { min-width: 44px; min-height: 44px; }
+  .chat-invite { min-height: 44px; padding: 8px 14px; }
+  .chat-person-row { min-height: 52px; input[type=checkbox] { width: 22px; height: 22px; } }
+  .msg-act { min-height: 44px; padding: 0 6px; }
+}

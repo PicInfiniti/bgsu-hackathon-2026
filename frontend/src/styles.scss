@@ -103,3 +103,26 @@ footer { display: flex; gap: 15px; justify-content: space-between; border-top: 1
 .demo-choices { display: grid; gap: 10px; margin: 18px 0 12px; .secondary { background: #fff; color: #4f2c1d; border: 2px solid #4f2c1d; } }
 .demo-credit { display: flex; gap: 12px; align-items: center; margin-top: 14px; font-size: .78rem; color: #6d5546; img { max-height: 48px; max-width: 120px; } p { margin: 0; } }
 @media (max-width: 700px) { .demo-banner { max-width: calc(100vw - 28px); bottom: 76px; } }
+
+// Note input switcher (coach editor and player notes): Type | Voice | Pen | Photo, each the same size.
+.input-switch { display: inline-grid !important; grid-template-columns: repeat(4, minmax(64px, 1fr)); gap: 3px; background: #f3eadd; border-radius: 14px; padding: 3px;
+  .input-mode { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 44px; min-width: 64px; padding: 4px 10px; border: 0;
+    border-radius: 11px; background: none; color: #4f2c1d; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer;
+    .im-icon { font-size: 1rem; line-height: 1; }
+    &[aria-selected='true'] { background: #fff; box-shadow: 0 1px 3px #4f2c1d22; color: #2f2520; }
+    &:focus-visible { outline: 2px solid #fd5000; outline-offset: 2px; }
+    &.unavailable { color: #b5a796; .im-label { text-decoration: line-through; } }
+    &.recording { background: #c62828 !important; color: #fff !important; animation: rec-pulse 1.4s ease-in-out infinite; .im-icon { color: #fff; } } } }
+@keyframes rec-pulse { 50% { box-shadow: 0 0 0 6px #c6282833; } }
+@media (prefers-reduced-motion: reduce) { .input-switch .input-mode.recording { animation: none; } }
+// Phone: the switcher sits at the bottom of the note, above the tab bar, where a thumb reaches it.
+@media (max-width: 760px) {
+  .note-editor .editor-top { flex-wrap: wrap; }
+  #desk:not([hidden]) .note-editor .input-switch, .pa-input-switch { position: fixed; left: 8px; right: 8px; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 290;
+    display: grid !important; grid-template-columns: repeat(4, 1fr); box-shadow: 0 6px 22px #4f2c1d44; border: 1px solid #e6d3c0; }
+  // the editor gets room for the bar; the Quick note button isn't needed on the page that is already a note
+  .workspace-app #desk .note-editor { padding-bottom: 76px; }
+  body:has(#desk:not([hidden]) .note-editor) .quick-note-fab { display: none; }
+  body:has(#desk:not([hidden]) .note-editor) .demo-banner, body:has(.pa-input-switch) .demo-banner { bottom: calc(136px + env(safe-area-inset-bottom)) !important; }
+  .input-switch .input-mode { min-height: 52px; font-size: .78rem; }
+}

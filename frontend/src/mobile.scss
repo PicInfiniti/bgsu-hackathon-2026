@@ -1,0 +1,73 @@
+// Phone and small tablet layout for the coach version (loaded last, so it wins over the desktop rules).
+// - The sidebar becomes a bottom tab bar you can reach with a thumb (scrolls sideways when there are more pages).
+// - The header shrinks to one row: page title, then icon buttons (each at least 44px).
+// - Grids and wide parts never push the page sideways; wide calendars and boards scroll inside their own box.
+$bar: 64px;
+
+@media (max-width: 760px) {
+  html, body { overflow-x: hidden; }
+  .workspace-app {
+    .sidebar { position: static; width: auto; height: auto; padding: 0; background: none; }
+    .sidebar > .brand, .workspace-label, .sidebar-note, .sidebar-bottom { display: none; }
+    nav[aria-label="Main navigation"] {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 300; display: flex !important; gap: 2px; overflow-x: auto; overscroll-behavior-x: contain;
+      scroll-snap-type: x proximity; background: #3e281e; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 18px #0003;
+      scrollbar-width: none; &::-webkit-scrollbar { display: none; }
+      button { flex: 0 0 auto; min-width: 74px; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+        padding: 6px 8px; font-size: .68rem; line-height: 1.1; text-align: center; white-space: nowrap; border-radius: 10px; scroll-snap-align: start;
+        position: relative; .ui-icon { display: block !important; width: 20px; height: 20px; } b, i { position: absolute; top: 2px; right: 8px; } }
+    }
+    .shell { margin: 0 !important; padding-bottom: calc(#{$bar} + 24px + env(safe-area-inset-bottom)); }
+    .topbar { position: sticky; top: 0; z-index: 120; padding: 10px 12px; gap: 8px; flex-wrap: nowrap; align-items: center; background: #fbf4ec; border-bottom: 1px solid #ead8c6;
+      > div:first-child { min-width: 0; flex: 1; }
+      h1 { font-size: 1.25rem; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #page-date { display: none; } }
+    .header-actions { gap: 6px; flex-wrap: nowrap; flex: 0 0 auto;
+      .mode-control { font-size: 0; gap: 0; select { min-width: 0; width: 92px; font-size: .78rem; padding: 0 6px; height: 44px; } }
+      .new-note-button, .ask-button { font-size: 0 !important; width: 44px; height: 44px; min-width: 44px; padding: 0; display: grid; place-items: center; border-radius: 12px; .ui-icon { width: 20px; height: 20px; } }
+      .ask-button::before { content: '✦'; font-size: 1.15rem; }
+      .bell-button, .profile-button { width: 44px; height: 44px; min-width: 44px; }
+      .profile-link { display: grid !important; }
+    }
+    main { padding-inline: 12px !important; min-width: 0; }
+    .view, .schedule-main, .schedule-main > *, .schedule-body, .film-ws-grid > *, .strategy-layout > *, .home-grid > *, .meeting-workspace > * { min-width: 0; }
+    // tap targets
+    .unit-tabs button, .cal-toggle button, .schedule-head button, .schedule-tools button, .filter-chips button, .film-tabs button, [data-film-tab],
+    .chat-act, .msg-act, .text-button, .rail-link { min-height: 44px; }
+    .schedule-head { flex-wrap: wrap; gap: 8px; }
+    .schedule-tools { flex-wrap: wrap; gap: 8px; .schedule-search { flex: 1 1 100%; } }
+    .time-grid { max-width: 100%; }
+    // every button, link-button and field is at least 44px tall; checkboxes are bigger
+    button, select, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), summary, .chat-invite { min-height: 44px; }
+    input[type=checkbox], input[type=radio] { width: 22px; height: 22px; }
+    .strategy-tool-strip button { min-width: 44px; }
+    // a wide table scrolls inside itself instead of widening the page
+    #strategy table, #film table, #team table, #settings table { display: block; max-width: 100%; overflow-x: auto; position: relative; }
+    // modals and side panels fit the screen
+    .modal, dialog, .event-dialog, .quick-note, .ask-panel { max-width: 100vw; max-height: calc(100dvh - 16px); overflow: auto; box-sizing: border-box; }
+    // strategy board and film scale to the width
+    .strategy-field, .strategy-board, .field-wrap, .wb-canvas { max-width: 100%; }
+    svg.strategy-field, .strategy-field svg, .field-wrap svg, #strategy svg { max-width: 100%; height: auto; }
+    #strategy { overflow-x: clip; }
+    video, iframe, .film-player, .film-stage { max-width: 100%; }
+    // chat fills the screen between the header and the tab bar
+    .chat { height: calc(100dvh - 64px - #{$bar} - 40px - env(safe-area-inset-bottom)); min-height: 360px; border-radius: 12px; }
+    #chat.view { margin-top: 4px; }
+    footer { padding-bottom: 8px; }
+  }
+  .quick-note-fab { bottom: calc(#{$bar} + 14px + env(safe-area-inset-bottom)); right: 12px; width: 52px; height: 52px; padding: 0; justify-content: center; font-size: 1.3rem;
+    span { display: none; } }
+  .tour-pop { max-width: calc(100vw - 24px); }
+  .demo-banner { bottom: calc(#{$bar} + 12px + env(safe-area-inset-bottom)) !important; left: 10px; max-width: calc(100vw - 84px) !important; }
+  .status-toast { z-index: 400; }
+}
+
+@media (min-width: 761px) and (max-width: 1024px) {
+  .workspace-app { .view, .schedule-main > *, .strategy-layout > *, .film-ws-grid > * { min-width: 0; } .header-actions { flex-wrap: wrap; justify-content: flex-end; }
+    .player-filters { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) !important; select { width: 100%; min-width: 0; } } }
+}
+// Tablets and other touch screens: buttons at least 44px tall.
+@media (max-width: 1024px) and (pointer: coarse) {
+  .workspace-app { button, select, summary, .chat-invite { min-height: 44px; } }
+  .pa-signout, .pa-link { min-height: 44px; }
+}

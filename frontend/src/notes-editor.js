@@ -2,6 +2,7 @@
 import { PenPad, renderStrokesUpTo, PEN_COLORS } from './pen-pad.js';
 import { resizePhoto, MAX_PHOTOS } from './image-utils.js';
 import { voiceButtonState, startDictation, formatTimer } from './voice.js';
+import { switchHtml, shortcutMode, readMode, rememberMode, NO_VOICE } from './input-switch.js';
 import { HistoryStack, changedWords } from './history-stack.js';
 import { mountVoiceSeparation } from './voice-separation.js';
 import { speaker, addLine, relabel, splitLine, labelledText, speakerCount, mmss as lineTime, UNKNOWN } from './speaker-tags.js';
@@ -66,11 +67,7 @@ export function createNoteEditor(root, ctx) {
   root.innerHTML = `
   <section class="panel note-editor" aria-labelledby="editor-heading">
     <div class="editor-top"><h2 id="editor-heading">New note</h2>
-      <div class="input-switch" role="tablist" aria-label="How do you want to write?">
-        <button type="button" role="tab" data-input="type" aria-selected="true">Type</button>
-        <button type="button" role="tab" data-input="pen" aria-selected="false">Pen</button>
-        <button type="button" role="tab" data-input="photo" aria-selected="false">Photo</button>
-        <span class="voice-wrap" title="${esc(voice.tooltip)}">${voice.supported ? '<button type="button" role="tab" data-input="voice" aria-selected="false">Voice</button>' : '<span class="voice-unsupported" tabindex="0" aria-label="Voice works in Chrome and Edge.">Voice</span>'}</span>
+      <div class="input-switch" role="tablist" aria-label="How do you want to write? Alt+1 to Alt+4" data-input-switch></div>
       </div></div>
     <div class="editor-meta"><label>Title<input id="ne-title" maxlength="160" placeholder="Receivers check-in"></label><label>Date<input id="ne-date" type="date"></label><label>Notebook<select id="ne-notebook">${Object.entries(NOTEBOOK_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label><label>Folder<select id="ne-folder"><option value="">No folder</option></select></label></div>
     <div class="editor-toolbar" aria-label="Formatting">
@@ -99,10 +96,14 @@ export function createNoteEditor(root, ctx) {
   const pad = new PenPad($('.pen-canvas'), { onChange: () => { dirty = true; inkDataUrl = null; if (!body.value.trim()) method = 'pen'; notify(''); updateState(); loadReplay(); } });
   new ResizeObserver(() => { if (view === 'pen') pad.resize(); }).observe($('.pen-canvas'));
 
+  let storage = null; try { storage = window.localStorage; } catch { /* no storage: the switcher still works */ }
+  function renderSwitch() {
+    $('[data-input-switch]').innerHTML = switchHtml(view, { voiceSupported: voice.supported, recording: Boolean(stopVoice), timer: formatTimer(stopVoice ? Date.now() - voiceStarted : 0) });
+  }
   function setView(next) {
     view = next;
     notify('');
-    root.querySelectorAll('[data-input]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.input === next)));
+    renderSwitch();
     root.querySelectorAll('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== next);
     $('[data-type-tools]').hidden = next !== 'type'; $('[data-pen-tools]').hidden = next !== 'pen';
     if (next === 'pen') requestAnimationFrame(() => pad.resize());
@@ -292,7 +293,18 @@ export function createNoteEditor(root, ctx) {
   });
 
   // ---------- Voice ----------
-  function stopRecording() { stopVoice?.(); stopVoice = null; clearInterval(voiceTimer); $('[data-mic]').setAttribute('aria-pressed', 'false'); $('[data-mic-label]').textContent = 'Start talking'; $('.recording').hidden = true; }
+  function stopRecording() { stopVoice?.(); stopVoice = null; clearInterval(voiceTimer); $('[data-mic]').setAttribute('aria-pressed', 'false'); $('[data-mic-label]').textContent = 'Start talking'; $('.recording').hidden = true; renderSwitch(); }
+  // The Voice button in the switcher: one tap starts recording (red, with a timer), the next tap stops it.
+  function chooseInput(mode) {
+    rememberMode(storage, mode);
+    if (mode === 'voice') {
+      if (!voice.supported) { notify(NO_VOICE, true); return; }
+      if (stopVoice) { stopRecording(); return; }
+      setView('voice'); $('[data-mic]').click(); return;
+    }
+    if (stopVoice) stopRecording();
+    setView(mode);
+  }
   $('[data-mic]').addEventListener('click', () => {
     if (stopVoice) { stopRecording(); return; }
     voiceText = ''; lines = []; $('[data-voice-live]').textContent = 'Listening…';
@@ -305,7 +317,8 @@ export function createNoteEditor(root, ctx) {
       });
     } catch (error) { notify(error.message, true); return; }
     voiceStarted = Date.now(); $('.recording').hidden = false; $('[data-mic]').setAttribute('aria-pressed', 'true'); $('[data-mic-label]').textContent = 'Stop';
-    voiceTimer = setInterval(() => { $('[data-voice-timer]').textContent = formatTimer(Date.now() - voiceStarted); }, 250);
+    voiceTimer = setInterval(() => { const t = formatTimer(Date.now() - voiceStarted); $('[data-voice-timer]').textContent = t; const label = root.querySelector('.input-mode.recording .im-label'); if (label) label.textContent = t; }, 250);
+    renderSwitch();
   });
   async function cleanTranscript(text) {
     method = 'voice';
@@ -480,7 +493,7 @@ export function createNoteEditor(root, ctx) {
     stopRecording(); note = null; method = 'type'; dirty = false; draftVersions = []; photos = []; inkDataUrl = null; strokesForReplay = []; noteSegments = []; lines = []; currentWho = null; renderWho();
     $('#ne-title').value = prefill.title || ''; $('#ne-date').value = prefill.note_date || new Date().toLocaleDateString('en-CA'); $('#ne-notebook').value = prefill.notebook || 'personal'; fillFolders(prefill.folder_id ?? '');
     body.value = prefill.body || ''; history.reset(body.value); pad.load([]); renderPhotos();
-    $('[data-check]').hidden = true; $('[data-recap-card]').innerHTML = ''; diagrams = []; $('[data-note-diagrams]').hidden = true; setView('type'); updateState();
+    $('[data-check]').hidden = true; $('[data-recap-card]').innerHTML = ''; diagrams = []; $('[data-note-diagrams]').hidden = true; setView(readMode(storage)); updateState();
   }
   async function open(id) {
     if (dirty && !confirm('You have unsaved changes. Open another note anyway?')) return;
@@ -507,8 +520,13 @@ export function createNoteEditor(root, ctx) {
   }
 
   root.addEventListener('click', e => {
-    const tab = e.target.closest('[data-input]'); if (tab) setView(tab.dataset.input);
+    const tab = e.target.closest('[data-input]'); if (tab) chooseInput(tab.dataset.input);
     const d = e.target.closest('[data-open-diagram-note]'); if (d) ctx.openWhiteboard?.(note, { id: Number(d.dataset.openDiagramNote), onSaved: () => loadDiagrams(), onClose: () => loadDiagrams() });
+  });
+  // Alt+1 Type, Alt+2 Voice (start/stop), Alt+3 Pen, Alt+4 Photo, while the editor is on screen.
+  document.addEventListener('keydown', e => {
+    const mode = shortcutMode(e); if (!mode || !root.isConnected || !root.offsetParent) return;
+    e.preventDefault(); chooseInput(mode);
   });
   reset();
   return { open, reset, restoreDraft, get noteId() { return note?.id ?? null; }, applyText: (text) => { setBody(text, 'aivana_fix'); } , focus: () => body.focus(), refreshFolders: () => fillFolders(note ? note.folder_id ?? '' : $('#ne-folder').value) };

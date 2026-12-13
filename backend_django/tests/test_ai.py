@@ -100,3 +100,15 @@ def test_recap_ask_answers_and_the_streamed_brief_on_django():
     jordan = Client()
     jordan.post('/api/auth/login', json.dumps({'email': 'jordan.demo@bgsu.edu', 'password': settings.DEMO_PASSWORD}), content_type='application/json')
     assert post(jordan, '/api/assistant/message', {'message': 'hi', 'mode': 'demo'}).status_code == 403
+
+
+def test_voice_cleanup_with_private_mode_on_uses_code_only_and_never_calls_aivana():
+    import json as _json
+    from unittest.mock import patch as _patch
+    from django.conf import settings as _settings
+    from django.test import Client as _Client
+    c = _Client()
+    c.post('/api/auth/login', _json.dumps({'email': 'coach.demo@bgsu.edu', 'password': _settings.DEMO_PASSWORD}), content_type='application/json')
+    with _patch('backend.aivana_notes.clean_transcript', side_effect=AssertionError('no AI call in Private mode')):
+        r = c.post('/api/notes/clean-transcript', _json.dumps({'text': 'number ten ran a nice slant', 'mode': 'live'}), content_type='application/json')
+    assert r.status_code == 200 and r.json()['origin'] == 'demo'

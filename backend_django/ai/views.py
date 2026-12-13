@@ -16,7 +16,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from accounts.permissions import IsCoach
-from backend import aivana, aivana_notes
+from backend import security, aivana, aivana_notes
 from backend import coach_logic as logic
 from backend.assistant import checked_answer, select_context
 from backend.assistant_router import Brain
@@ -85,8 +85,10 @@ def clean_transcript(request):
         if not isinstance(text, str) or not text.strip() or len(text) > 20000:
             raise ValueError('Send the spoken words as text (never audio).')
         with feature('Transcript clean-up', request.user):
-            payload = logic.demo_clean_transcript(text, DEMO['players']) if mode == 'demo' else aivana_notes.clean_transcript(text, DEMO['players'])
-        return Response({**logic.finalize_clean(payload, text), 'origin': 'demo' if mode == 'demo' else 'aivana'})
+            # Private mode on: code-only clean-up, no AI call (the words never leave this server).
+            by_code = mode == 'demo' or security.private_mode()
+            payload = logic.demo_clean_transcript(text, DEMO['players']) if by_code else aivana_notes.clean_transcript(text, DEMO['players'])
+        return Response({**logic.finalize_clean(payload, text), 'origin': 'demo' if by_code else 'aivana'})
     except (ValueError, aivana.AivanaError) as error:
         return fail(error)
 
