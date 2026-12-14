@@ -102,7 +102,7 @@ To sign in with `demo` / `demo`, add `DEMO_LOGIN=1` to `backend/.env` and restar
 ## Optional
 
 - **Aivana:** put your key in `AIVANA_API_KEY` in `backend/.env` and restart the backend. Then turn Private mode off in Settings → Privacy. The key stays on the server, and the browser never calls Aivana.
-- **One server instead of two:** run `npm run build` in `frontend/`, then open http://127.0.0.1:8002. Django serves the built page itself.
+- **One server instead of two:** run `npm run build` in `frontend/`, **restart the backend** (it finds the built files when it starts), then open http://127.0.0.1:8002. Django serves the built page itself.
 - **Video conversion:** converting avi, mkv or wmv film to MP4 needs `ffmpeg` on the PATH.
 
 ## Run the tests
