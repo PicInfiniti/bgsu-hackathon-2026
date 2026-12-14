@@ -1,805 +1,178 @@
-# Football Coach Meeting Tracker
+# Falcon Follow-up
 
-> **2026 BGSU Hackathon (ACM & ACM-W), Project A: Coach Meeting Tracker**
-> Turns a coach's meeting notes into structured, coach-approved records for each player, then helps the coach follow up.
-> Built on the **Aivana MMI API**. All players and records are **synthetic**.
+**A football coaching and player development workspace.**
 
----
+A coach writes a meeting note. Falcon Follow-up finds the homework, feedback and praise in it and drafts one record per player.
+The coach checks every draft against the original sentence and approves it. Then the app keeps track of what each player
+was asked to do, and by when.
 
-**Current practice pack:** `data/synthetic/` is now football version 2: 25 fictional players with football positions/groups and nicknames, 14 scenarios, and 57 reference records. Regenerate app fixtures with `.venv/bin/python scripts/build_demo_data.py`, restart the backend, and refresh the frontend. Versioned football seeds are added once; existing saved notes and completion states remain unchanged as history. Login/signup and the workspace retain the BGSU notebook style with football positions, film-review copy, and play-diagram artwork. This is our original practice data, not the missing organizer pack. Football schema-v2 live spot checks are recorded in [the November 21 QA report](docs/qa-2026-11-21.md); these are not a general accuracy benchmark.
+Built for the 2026 BGSU ACM/ACM-W Hackathon (Project A: Coach Meeting Tracker) by team picInfiniti.
+The AI features use the [Aivana](https://aivana.ai) API. **All players, notes and data in this repository are made up.**
 
-**Players view (implemented):** a compact football roster table with search, unit/group/position filters, actual meeting/open-action counts, and a player snapshot. Selecting a row updates the summary; **View timeline** opens full records, source notes, completion controls, and preparation. **Back to players** restores the directory and filters. Counts include saved historical meetings; source details remain attached.
+> Branches: `public-demo` (this branch) is the Django version described here. The original hackathon submission
+> (FastAPI) is on `main`. See [docs/hackathon.md](docs/hackathon.md).
 
-**Action board (implemented):** compact rows with search by action/player/jersey/category, player and skill/topic filters, status selection, and deadline/player/recent sorting. Open an action title for its source; player names open timelines, and Complete/Reopen updates the shared SQLite record. Sensitive actions remain hidden by default.
+## The problem
 
-**Current workspace:** Overview is a summary dashboard with Upcoming on the left and Recent conversations on the right inside one main panel; the calendar stays in its own right sidebar. **Meeting notes** is a separate sidebar view with the note editor and approval review side by side on wide screens. Selecting more than one attendee changes an Individual meeting to Group; selecting one restores Individual. Explicit Full team is retained while all players are selected. Clicking a calendar date shows that day’s saved meetings and due actions, including completed actions. Mode-change confirmations use a nonblocking top-right alert that disappears after three seconds; ordinary success notices use the same three-second alert and errors/review warnings remain visible.
+Coaches meet players one-on-one, by position group and as a whole team. Across a season it gets hard to remember who was
+asked to watch which film, who needs work on what, and who was praised. Notes end up in notebooks, phones and email.
 
-**Extraction upgrade:** typed football topics/skills, confidence and unmatched-player flags, deterministic Python deadlines, group fan-out, shared team feedback, manual additions, highlighted evidence, sensitive-topic filtering, and field-level approval audit logs are implemented. Old SQLite records remain readable. The live individual browser flow passed extraction, edit/remove/manual-add, approval, save/reload, timeline/source, complete/reopen, and streamed preparation checks on a disposable database. Broader browser QA and validation on the missing organizer pack remain outstanding. See [verification and limitations](docs/qa-2026-11-21.md).
+## What it does
 
-**AI Assistant (implemented):** sidebar chat view with one selected player, skill/topic/meeting-date filters, action status/search filters, suggested prompts, and clickable dated sources leading to timeline records. Timeline and Action-board buttons carry context into the assistant. Live uses one bounded structured Aivana call; Demo lists saved excerpts. Sensitive records are excluded and questions are independent. One real HTTP answer passed on disposable data; new assistant browser/mobile QA is pending because browser access was unavailable.
+1. **Write the note** the way you would anyway: type it, dictate it, or write with a pen. Players named in the note are added
+   to the meeting.
+2. **Find homework.** Aivana drafts records: the player, what to do, the deadline, feedback or praise, and the exact
+   sentence from the note that supports it. Deadlines like "by Friday" are worked out by code, not by the AI.
+3. **Review before saving.** Each draft sits next to its source sentence. The coach edits, removes or adds records. Nothing
+   is saved until the coach presses Approve. Drafts that may be about a different player say "Check who this is about".
+4. **Follow up.** Homework appears on the homework board, on each player's page and in the player's own app. The coach marks
+   work done after talking it over, and gets a preparation brief before the next meeting.
 
-**Shared meeting records (implemented):** Group/team review combines identical source-backed records into one shared card listing the affected players. Expand to review warnings or edit each player's version; **Update shared cards** separates changed versions before approval. Individual assignments remain separate. The Action board combines matching shared assignments into expandable rows, shows completed/total players, and keeps each player's Complete/Reopen controls independent. Player/status/search filters still apply to individual actions; the group states how many members match. Every action and timeline record shows the meeting type/title. The backend derives `display_group` metadata for new extractions and saved history without rewriting stored records or statuses. Similar wording alone never causes a merge: meeting, content, exact quote, categories, deadline, and sensitivity must match. Visual/browser verification remains pending.
+Around that core: a notebook, a team schedule, a film room, strategy boards, team chat, and a player portal.
+Full list, with the test behind each line: [docs/features.md](docs/features.md).
 
-## Table of contents
+## What works today
 
-1. [Overview](#1-overview)
-2. [Features by hackathon level](#2-features-by-hackathon-level)
-3. [Tech stack](#3-tech-stack)
-4. [Architecture](#4-architecture)
-5. [Setup and running the app](#5-setup-and-running-the-app)
-6. [Aivana features used](#6-aivana-features-used)
-7. [AI classification and extraction spec](#7-ai-classification-and-extraction-spec)
-8. [Extraction JSON Schema](#8-extraction-json-schema)
-9. [Backend validation and post-processing](#9-backend-validation-and-post-processing)
-10. [Data model](#10-data-model)
-11. [API endpoints](#11-api-endpoints)
-12. [Error handling and token management](#12-error-handling-and-token-management)
-13. [Privacy, safety, and synthetic data](#13-privacy-safety-and-synthetic-data)
-14. [Testing and accuracy measurement](#14-testing-and-accuracy-measurement)
-15. [Demo script (3 to 5 minutes)](#15-demo-script-3-to-5-minutes)
-16. [Known limits](#16-known-limits)
-17. [Roadmap](#17-roadmap)
-18. [Judging rubric map](#18-judging-rubric-map)
-19. [Project structure](#19-project-structure)
+Status words follow [docs/features.md](docs/features.md): *implemented* means the code is here, *tested* means an automated
+test covers it, *browser-tested* means a Playwright test drives the real page.
 
----
-
-## 1. Overview
-
-Coaches meet with players one-on-one, in position groups, and as a full team. It is easy to lose track of who was asked to do what, who needs to improve what, and who earned praise.
-
-The Football Coach Meeting Tracker lets a coach paste meeting notes (photo input is planned). The Aivana API extracts structured records: the player, meeting topic, skill area, feedback, action items, and deadlines. **The coach reviews and edits every AI-generated record next to the original note before anything is saved.** Approved records feed player timelines, an open and overdue action-item list, and follow-up tools.
-
-**What this app is:** a meeting-notes and follow-up tracker.
-**What this app is not:** a video conferencing tool, a travel planning or booking tool, a medical or injury management system, an insurance tool, or a full football analytics platform.
-
-### Design principles
-
-| Principle | How the app applies it |
+| Area | Status |
 |---|---|
-| Human in the loop | Nothing the AI produces is saved until the coach approves it. |
-| Grounded in the note | Every record carries the exact source text that supports it. |
-| Code does the math | Dates, counts, sorting, overdue status, and trends are computed in Python, never by the model. |
-| No invented facts | Missing values stay `null`. Ambiguous players stay unmatched for the coach to pick. |
-| Records what the coach said | The AI never judges a player's character, attitude, health, or insurance coverage. |
+| Meeting note → AI drafts → coach review → approve | Implemented, tested, browser-tested |
+| Homework board, player timelines, player sees own homework | Implemented, tested, browser-tested |
+| Coach and player accounts, invite codes, server-side access rules | Implemented, tested, browser-tested |
+| Private mode (no AI calls; on by default) with code-only drafts | Implemented, tested, browser-tested |
+| Notebook, schedule, film room, strategy boards, chat | Implemented, tested (most also browser-tested) |
+| Voice and video calls | Implemented; works on one network. Calls across the internet need a TURN relay (planned) |
+| Needs-a-follow-up dashboard, team-level Ask, calendar sync, multi-team | Planned: [docs/roadmap.md](docs/roadmap.md) |
 
----
+## How the AI is used
 
-## 2. Features by hackathon level
+Aivana is called only from the server. The browser never sees the key.
 
-### Level 1: Core (required)
-
-- Create a meeting: type (individual, group, or team), date, and attendees chosen from the roster.
-- Enter or paste meeting notes.
-- **Structured Aivana extraction** (JSON Schema) of per-player records: topic, skill area, feedback type, feedback, action item, deadline, and source text.
-- **Review screen:** extracted records shown side by side with the original note, with the supporting text highlighted. The coach edits, deletes, adds, or approves records.
-- Only approved records are saved to SQLite.
-- **Player timeline:** every approved record for a player, newest first.
-- **Action items list:** open and overdue items, computed in code from the deadline and today's date. Items can be marked done.
-
-### Level 2: Standard (assistant and streamed brief implemented)
-
-- **Question box** ("What did I tell Jay about positioning?"). The backend first filters saved records by player, skill, topic, and date range, then sends only those entries to Aivana. The answer must cite meeting dates and record IDs.
-- **Streamed prep brief** for the next one-on-one. Summarizes past feedback, open action items, and suggests follow-up questions based only on documented feedback.
-- **Planned: players needing attention**, computed in code: not met with in N days, overdue action items, or repeated "Improvement" feedback in the same skill.
-
-### Level 3: Advanced (planned stretch work)
-
-- **Handwritten notes** as photo input (Aivana image attachment), with the transcription shown for the coach to correct before extraction.
-- **Follow-up reminders exported as an `.ics` file** for open action items with deadlines.
-- **Team themes over time:** counts of praise and improvement by skill and topic per week, computed in code and charted; Aivana writes a short narrative from those counts only.
-- **Extraction accuracy test** against synthetic notes with known answers, plus a separately labeled coach-edit rate; edits are not an accuracy measurement.
-- **Action-item timing:** average days open and days to completion per player and per skill, computed in code.
-
----
-
-## 3. Tech stack
-
-| Layer | Choice | Why |
+| Feature | Aivana call | What code does instead of the AI |
 |---|---|---|
-| Backend | Python 3.10+, **FastAPI**, Uvicorn | Fast to build, automatic API docs at `/docs`, Pydantic validation. |
-| AI | **Aivana MMI API** (`aivana` Python SDK or HTTPS) | Required by the hackathon. Called only from the backend. |
-| Database | **SQLite** (via `sqlite3` or SQLModel) | Zero setup, single file, easy to reset for demos. |
-| Validation | Aivana JSON Schema + Python validators | Backend checks roster matches, evidence, categories, and dates; the provider schema checks structure. |
-| Date handling | Standard-library `datetime` | Resolves supported unambiguous phrases against the meeting date; vague/event-relative deadlines remain for coach review. |
-| Frontend | Vanilla JavaScript + Sass + Vite | Existing BGSU notebook UI; port 5174 proxies `/api` to FastAPI on 8001. No React/TypeScript. |
-| Charts (planned) | Not installed | Team-theme and trend charts remain stretch work. |
-| Calendar export (planned) | Not installed | Level 3 reminders remain stretch work. |
-| Tests | Python `unittest` + Node test runner | Offline regression checks; separate opt-in live verification. |
+| Find homework in a note | Structured JSON output with a JSON Schema | Checks each quote is really in the note, matches players to the roster, resolves dates, flags problems |
+| Preparation brief | Streamed text | Picks the player's recent approved records; leaves out health and insurance |
+| Ask Aivana (side panel) | Structured answer with sources | Picks at most 12 relevant approved records |
+| Note recap, photo-to-text, transcript clean-up, film recap | Structured JSON | Validates the answer; spoken jersey numbers are turned into names by code |
 
----
+What the AI does **not** do: count, sort, compute dates, decide what is overdue, or save anything. A person approves every record.
 
-## 4. Architecture
+Details: [docs/ai-extraction.md](docs/ai-extraction.md).
 
-```
-┌──────────────────────────────┐
-│  Browser (HTML/JS)           │   No API key here, ever.
-│  - Meeting form + notes      │
-│  - Review & approve screen   │
-│  - Timelines, action items   │
-│  - Prep brief, AI Assistant │
-└──────────────┬───────────────┘
-               │  JSON over HTTP (same origin)
-┌──────────────▼───────────────┐
-│  FastAPI backend             │
-│  - Builds prompts + schema   │──────► Aivana API (api.aivana.ai)
-│  - Validates AI output       │◄────── structured JSON / SSE stream
-│  - Resolves dates, fan-out   │
-│  - Validation/date logic     │        AIVANA_API_KEY lives only in
-│  - Edit tracking             │        the backend environment.
-└──────────────┬───────────────┘
-               │
-┌──────────────▼───────────────┐
-│ SQLite (backend/coach.sqlite3)│
-│  approved meeting bodies,    │
-│  extraction drafts, edit log │
-└──────────────────────────────┘
-```
+## Privacy
 
-### Processing workflow
+- **Private mode is on by default.** No AI call is made. Homework is drafted by code and added by hand.
+- With Private mode off, **player names, nicknames and jersey numbers are replaced by codes** before anything is sent, and
+  mapped back on the server.
+- **Health and insurance sentences stay on the server** before a note is sent for extraction (a setting, on by default). Records
+  about health or insurance are never sent to Ask or to the preparation brief, and players don't see them.
+- **Access is enforced on the server**, not only hidden in the page. A test checks every route in the app.
+- Names, emails, notes, meeting records and chat are **encrypted at rest** when `DATA_ENCRYPTION_KEY` is set.
+- Unapproved drafts can be deleted automatically after a set number of days (off by default).
 
-1. The coach creates a meeting (type, date, attendees) and enters or pastes notes.
-2. The frontend sends the note and meeting details to the backend.
-3. The backend builds a compact prompt (roster subset for attendees, allowed categories, rules) and calls Aivana with the extraction JSON Schema in `response_format`.
-4. Aivana returns topic classifications, skill categories, feedback, action items, and deadline phrases in `structured`.
-5. The backend validates the response against the roster and allowed categories, resolves relative deadlines from the meeting date, expands group records to individual players, and flags low-confidence or unmatched records.
-6. The coach reviews and edits the records next to the original note. Changes are logged.
-7. Only coach-approved records are saved.
-8. The app updates player timelines and the open and overdue action items.
+Details and limits: [docs/privacy-and-security.md](docs/privacy-and-security.md).
 
----
+## Accuracy, measured
 
-## 5. Setup and running the app
+Measured on the team's own 19 made-up meetings (86 reference records, 69 homework items), using one saved Aivana run.
+Full method and intervals: `docs/extraction-benchmark.md` and the team's statistics report.
 
-Use this repository root (`bgsu-hackathon-2026`), not the separate `coach-meeting` checkout. Python 3.10+ and Node 20.19+ or 22.12+ are needed. Both Demo and Live use the same local SQLite notebook and require FastAPI; only Live extraction, preparation, and assistant answers need an Aivana key.
-
-### Backend
-
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r backend/requirements-dev.txt
-# Fresh checkout only: create the private config without overwriting an existing one.
-[ -f backend/.env ] || cp backend/.env.example backend/.env
-.venv/bin/python -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8001
-```
-
-Set `AIVANA_API_KEY` privately in **`backend/.env`**. The existing local key is configured already; do not print or commit it. The backend automatically loads this explicit path; exported variables take precedence. Restart after changing `.env`. A root/frontend `.env` is not searched. Never put secrets in `VITE_` variables.
-
-| Variable | Purpose |
+| Measure | Result |
 |---|---|
-| `AIVANA_API_KEY` | Backend-only Live key; Demo/manual entry need no key. |
-| `COACH_DB_PATH` | Optional SQLite path; defaults to ignored `backend/coach.sqlite3`. |
-| `COACH_ENV_FILE` | Optional explicit env-file override, used to isolate tests. |
+| Homework items found | 69 of 69 |
+| Suggested records that were right | 80 of 119 (67%). Most extra ones repeat a homework item as feedback |
+| Right player, when the quote matched | 83 of 84 |
+| Ask Aivana check questions | 39 of 39 |
+| Code-only drafts (AI off) | 10 of 69 homework items. A safety net, not a replacement |
 
-### Frontend (separate terminal)
+**Limits:** the notes and answers were written by the team that built the app; the samples are small; it is one saved run.
+The AI's confidence labels turned out to be unreliable ("high" was right 60% of the time), so the review screen does not
+rely on them.
 
-```bash
-cd frontend
-npm ci
-npm run dev
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Backend | Python 3.12, Django 5, Django REST Framework, Channels and Daphne (WebSocket chat) |
+| Database | SQLite (one file). Fernet field encryption |
+| Frontend | Vanilla JavaScript, Sass, Vite. No framework |
+| AI | Aivana API (`api.aivana.ai/v1`), server-side only |
+| Tests | pytest, Node test runner, Playwright, Python unittest |
+
+Architecture: [docs/architecture.md](docs/architecture.md). Data model: [docs/database.md](docs/database.md).
+API: [docs/api-reference.md](docs/api-reference.md).
+
+## Quick start
+
+You need Git, Python 3.12+ and Node.js 22+. No Aivana key is needed to try it.
+
+```powershell
+git clone https://github.com/PicInfiniti/bgsu-hackathon-2026.git falcon-follow-up
+cd falcon-follow-up
+git checkout public-demo
+py -3.12 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r backend_django\requirements.txt
+Copy-Item backend\.env.example backend\.env   # then fill in DJANGO_SECRET_KEY (see docs/installation.md)
+cd backend_django; ..\.venv\Scripts\python.exe manage.py migrate; ..\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8002
 ```
 
-Open <http://127.0.0.1:5174/login>. Coach ID **`demo`**, password **`demo`** opens Demo extraction. Inside the workspace, select **Live · Aivana** for real extraction. This is a local convenience, not authentication. Signup/other accounts remain previews; no passwords are stored or sent. FastAPI docs: <http://127.0.0.1:8001/docs>.
+In a second window: `cd frontend; npm ci; npm run dev`, then open http://127.0.0.1:5175/login.
 
-Both modes read and save the same SQLite records; changing modes never changes the notebook. The original team-authored football pack supplies the roster, exact Demo samples, and two pre-reviewed, versioned seed meetings. Seeding and browser-history migration are idempotent; existing SQLite records and completion states win conflicts, and the old browser copy is kept. No destructive reset is part of normal startup. The organizer pack is still missing.
+The full steps, tested on Windows from a fresh clone, with macOS and Linux commands and the demo accounts:
+[docs/installation.md](docs/installation.md).
 
-Regenerate fixtures with `.venv/bin/python scripts/build_demo_data.py`, restart FastAPI, and refresh Vite. Existing records are retained as historical notes. Dates and display counts use code; the model does not calculate them.
+## Tests
 
-### Verification (from repository root)
-
-```bash
-.venv/bin/python -m unittest discover -s tests -v
-.venv/bin/python scripts/verify_backend.py --port 18001
-npm --prefix frontend test
-npm --prefix frontend run build
-# Optional paid live checks: one extraction (at most one correction) and one brief.
-.venv/bin/python scripts/verify_backend.py --port 18001 --live --key-file aivana.api
-```
-
-### Demo accounts (synthetic, this computer only)
-
-Sign in at `/login`. The role comes from the account, not from the "I'm a Coach / I'm a Player" toggle.
-
-| Role | Email | Linked player |
+| Suite | Command | Count |
 |---|---|---|
-| Coach | `coach.demo@bgsu.edu` | – |
-| Player | `jordan.demo@bgsu.edu` | Jordan Ellis (p02) |
-| Player | `taylor.demo@bgsu.edu` | Taylor Hayes (p06) |
+| Django (API, access rules, isolation, Private mode, encryption) | `cd backend_django; pytest` | 115 |
+| Frontend units | `cd frontend; npm test` | 97 |
+| Browser (coach and player workflows, phone layout) | `cd frontend; npm run e2e` | 14 |
+| Shared helper modules | `python -m unittest discover -s tests` | 176 |
 
-All three use the demo password `Falcons-Demo-2026` (set in `backend/auth.py`; they are created only when the accounts table is empty). Change or remove them before any real use. New players join with a team invite code from **Team & invites**. Quick demo sign-in: with `DEMO_LOGIN=1` in `backend/.env`, `demo` / `demo` opens the demo coach ("I'm a Coach") or Jordan ("I'm a Player"). Remove `DEMO_LOGIN` before any real use.
+All of them run in GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) with no secrets, together with
+pip-audit, npm audit and a gitleaks secret scan. More: [docs/testing.md](docs/testing.md).
 
-HTTP smoke checks use a disposable SQLite file and cannot load the private `.env` in no-AI mode. Extraction output remains unsaved pending coach review; only the explicitly approved practice fixture is saved in the disposable check. See `docs/qa-2026-11-21.md` for actual evidence and remaining browser/data-pack checks.
+## Online demo
 
----
+A free, locked-down demo with made-up data can be put on Render (free plan, SQLite, no AI key, data reset every night).
+Steps: [DEPLOY.md](DEPLOY.md).
 
-## 6. Aivana features used
+## Known limits
 
-| Aivana feature | Where it is used | Level |
-|---|---|---|
-| **Structured JSON output** (`response_format` with JSON Schema) | Note extraction and source-cited assistant answers | 1, 2 |
-| **`system` instructions** | Extraction rules and guardrails | 1 |
-| **Streaming** (`/v1/generate:stream`) | One-on-one prep brief appears as it is written | 2 |
-| **Image input** (`attachments`, PNG/JPEG) | Planned photographed-note support | 3 |
-| **`max_tokens`, `effort`** | Token control; `effort: "low"` for short transcription | 1 to 3 |
-| **`intelligence_trace`** (optional) | Planned debug/inspection support | 3 |
+- One team per installation.
+- Calls across the internet need a TURN relay, which isn't set up.
+- AI accuracy was measured only on the team's own made-up notes.
+- The first-run demo accounts on a local install use a public password: for trying the app only.
+- macOS and Linux installs are not yet tested.
 
-What the model does **not** do: compute dates, count records, sort, decide overdue status, or calculate trends. Relative deadlines and extraction validation run in Python; frontend dates, counts, filtering, and sorting run in application code. Attention/trend features remain planned.
+## Documentation
 
-Example extraction request body (simplified):
-
-```json
-{
-  "system": "You extract structured records from football coach meeting notes. Follow the rules exactly...",
-  "prompt": "MEETING: type=group, date=2026-11-17\nATTENDEES: [P07 Jay Carter #12 WR \"JC\"], [P09 ...]\nNOTE:\n...",
-  "response_format": { "type": "json_schema", "schema": { "...": "see section 8" } },
-  "max_tokens": 2048
-}
-```
-
----
-
-## 7. AI classification and extraction spec
-
-> **Categories are open (Salma, November 21, 2026).** Nothing is forced into a fixed list. Aivana suggests up to 3 tags per item in plain words and may fill `topic` and `skill` with any words that fit, or leave them empty. The coach can keep, edit, remove or type any tag, topic or skill. The lists below are **starter ideas only**, never a limit; code just tidies tags (lower-case, trim, exact synonyms in `backend/vocabulary.py`). Each item also has **Key details** (`details`) so nothing useful is thrown away.
-
-### 7.1 Football skill ideas (starter suggestions, not a limit)
-
-The AI may suggest skills like these, or any other words that fit:
-
-| Skill | Description |
+| Page | Contents |
 |---|---|
-| Passing | Throwing accuracy, mechanics, and passing technique |
-| Receiving | Catching passes and receiving technique |
-| Route Running | Route execution, timing, and separation |
-| Blocking | Pass protection, run blocking, and blocking technique |
-| Tackling | Tackling technique and execution |
-| Coverage & Positioning | Defensive coverage, assignments, and positioning |
-| Decision-Making | Reading plays, recognizing formations, and choosing actions |
-| Ball Security | Protecting the football and preventing fumbles |
-| Footwork & Agility | Balance, movement, and directional changes |
-| Kicking & Punting | Kicking and punting accuracy and technique |
+| [installation.md](docs/installation.md) | Setup, demo accounts, troubleshooting |
+| [features.md](docs/features.md) | Every feature with its status and test |
+| [architecture.md](docs/architecture.md) | How the pieces fit |
+| [ai-extraction.md](docs/ai-extraction.md) | Prompts, schema, checks, fallbacks |
+| [api-reference.md](docs/api-reference.md) | Every route and who may call it |
+| [database.md](docs/database.md) | Tables, encrypted fields, migrations |
+| [privacy-and-security.md](docs/privacy-and-security.md) | Threat model, controls, limits |
+| [testing.md](docs/testing.md) | How to run each suite and what it covers |
+| [roadmap.md](docs/roadmap.md) | Planned work, in priority order |
+| [hackathon.md](docs/hackathon.md) | The hackathon brief, levels and the original build |
+| [AUDIT.md](docs/AUDIT.md) | Code audit results |
 
-Additional values:
+Also: [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Any other skill words are accepted as they are. If no skill fits, `skill` is left empty.
+## Team
 
-The AI classifies skills from the coach's words, **not** from a player's position. A note saying "Jay needs to work on blocking" is Blocking even though Jay is a receiver.
+Team picInfiniti, 2026 BGSU ACM/ACM-W Hackathon:
 
-### 7.2 Meeting topic ideas (starter suggestions, not a limit)
+- **Salma Hasannejad**
+- **Mohammad Javad Moghaddas Mehr**
 
-| Topic | Description |
-|---|---|
-| Football Skills | Player techniques and performance feedback |
-| Game Strategy & Field Positioning | Plays, formations, field diagrams, and tactics |
-| Training & Conditioning | Practice plans, strength, and conditioning |
-| Health & Injury Follow-up | Injury-related discussions and medical appointments |
-| Nutrition & Hydration | Nutrition discussions and dietitian appointments |
-| Player Availability & Roster | Lineups, substitutes, and availability |
-| Schedule & Attendance | Meetings, practices, and attendance |
-| Travel & Away Games | Trip details the coach discusses: departure and return times, travel roster, packing lists, hotel or bus reminders, and travel paperwork |
-| Academic & Personal Development | Academic support and development goals |
-| Insurance & Administration | Administrative questions, paperwork, and coverage discussions |
-| Team Communication | Team coordination and communication |
-| (anything else) | Any other topic, in the coach's words |
+Thanks to the hackathon organizers and to Aivana for API access.
 
-`Health & Injury Follow-up` and `Insurance & Administration` records, and any item whose topic or tags mention health, injury, medical or insurance, are tagged **sensitive** (see section 13).
-
-**Travel & Away Games** records capture only what the coach said about a trip ("bus leaves 6 AM Friday, bring travel polos", "Marcus not on the travel roster"). Travel action items such as "turn in travel forms by Wednesday" become normal action items with deadlines. The app does not plan trips, compare hotels, or calculate travel costs; that is a separate tool (Project B). A player being left off a travel roster is recorded as stated, without the AI adding reasons.
-
-### 7.3 Record type (how the app files the item, not a content category)
-
-| Value | When used |
-|---|---|
-| `Praise` | The coach explicitly praised something. |
-| `Improvement` | The coach explicitly asked for improvement or named a weakness. |
-| `Neutral/Observation` | The coach noted something without praise or criticism ("Jay ran mostly slants today"). |
-| `null` | No feedback is stated (for example, a pure scheduling item). |
-
-### 7.4 Information extracted per record
-
-For each relevant player or group, the AI extracts:
-
-1. **Player reference:** the player ID from the synthetic roster when identifiable, the exact mention used in the note, and how it was matched.
-2. **Topic:** optional, any words.
-3. **Skill:** optional, any words.
-3a. **Tags:** 0 to 3 short tags in plain words (open, never a fixed list).
-3b. **Key details:** other useful facts copied or lightly shortened from the note.
-4. **Feedback type:** see 7.3.
-5. **Feedback description:** what the coach said about performance, close to the coach's wording.
-6. **Action item:** a specific assigned task, if present.
-7. **Deadline:** the deadline phrase exactly as written ("by Friday"), plus an ISO date only if the note states an exact date. Relative phrases are resolved by the backend.
-8. **Source text:** the original note excerpt supporting the record.
-9. **Confidence:** `high`, `medium`, or `low`.
-
-Meeting type, meeting date, and attendees are entered by the coach, not extracted.
-
-A single meeting can produce many records for different players, topics, or actions.
-
-### 7.5 Player name matching rules
-
-Notes say "Jay", "#12", "JC", or "the QBs". The AI returns a `match_method` for every record:
-
-| `match_method` | Meaning |
-|---|---|
-| `full_name` | Matched a roster full name. |
-| `first_or_last_name` | Matched a unique first or last name among attendees. |
-| `nickname` | Matched a nickname listed in the roster. |
-| `jersey_number` | Matched a jersey number ("#12"). |
-| `position_group` | The note refers to a group ("all receivers", "the QBs"). |
-| `team` | The note refers to the whole team. |
-| `unmatched` | The mention is ambiguous or not on the roster. `player_id` is `null`. |
-
-**The AI never guesses.** If two attendees could match "Chris", the record comes back `unmatched` and the review screen asks the coach to pick from a dropdown.
-
-### 7.6 Group fan-out
-
-When a note says "All receivers run extra routes by Thursday", the AI returns **one** group record with `scope: "group"` and `group_label: "WR"`. The **backend** then expands it into one record per attending player in that position group, so each player's timeline and overdue tracking work. Each expanded record keeps a shared `group_record_id` so the coach can approve or edit the group as one unit.
-
-Team records (`scope: "team"`) are stored once at the meeting level and shown on every attendee's timeline, without creating per-player action items unless the note assigns a task to everyone.
-
-### 7.7 Extraction rules (sent as `system` instructions)
-
-- Extract information only when it is supported by the original note.
-- Do not invent player feedback, tasks, deadlines, or facts.
-- Do not infer skills solely from player positions.
-- Keep separate actions and feedback attached to the correct player.
-- Use `null` for missing feedback/deadline fields. For no action, return an `action_item` object with all three fields null.
-- Copy source text verbatim for every record.
-- Return the deadline phrase as written. Do not calculate dates from relative phrases.
-- If a player reference is ambiguous, return `unmatched`. Never guess.
-- Do not independently assess a player's character, personality, or attitude. Only record what the coach explicitly said.
-- Do not diagnose injuries, recommend treatment, determine medical clearance, or decide insurance coverage. Record only what the coach wrote.
-- Use `low` confidence when the wording is vague, the player match is uncertain, or the category is a close call.
-
----
-
-## 8. Extraction JSON Schema
-
-Sent in `response_format.schema`. The executable contract is `backend/extraction_schema.py`. Topic, skill and tags are open free text; `data/categories.json` only holds starter suggestions and the review metadata lists (confidence, match method). Aivana accepts nullable scalar fields but rejects nullable objects, so absent actions use an object with `task`, `deadline_text`, and `deadline_date` all null. See [Aivana’s supported schema subset](https://developers.aivana.ai/docs/parameters#json-schema-strict).
-
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["records", "warnings"],
-  "properties": {
-    "records": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "target", "topic", "skill", "feedback_type", "feedback",
-          "action_item", "source_text", "confidence"
-        ],
-        "properties": {
-          "target": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["scope", "player_id", "mention", "match_method", "group_label"],
-            "properties": {
-              "scope":        { "type": "string", "enum": ["player", "group", "team"] },
-              "player_id":    { "type": ["string", "null"] },
-              "mention":      { "type": "string" },
-              "match_method": {
-                "type": "string",
-                "enum": ["full_name", "first_or_last_name", "nickname", "jersey_number",
-                         "position_group", "team", "unmatched"]
-              },
-              "group_label":  { "type": ["string", "null"] }
-            }
-          },
-          "topic":   { "type": ["string", "null"], "maxLength": 100 },
-          "skill":   { "type": ["string", "null"], "maxLength": 100 },
-          "tags":    { "type": "array", "maxItems": 3, "items": { "type": "string", "maxLength": 40 } },
-          "details": { "type": ["string", "null"], "maxLength": 1000 },
-          "feedback_type": {
-            "type": ["string", "null"],
-            "enum": ["Praise", "Improvement", "Neutral/Observation", null]
-          },
-          "feedback": { "type": ["string", "null"] },
-          "action_item": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["task", "deadline_text", "deadline_date"],
-            "properties": {
-              "task":          { "type": ["string", "null"] },
-              "deadline_text": { "type": ["string", "null"] },
-              "deadline_date": {
-                "type": ["string", "null"],
-                "description": "YYYY-MM-DD only if the note states an exact calendar date; otherwise null."
-              }
-            }
-          },
-          "source_text": { "type": "string" },
-          "confidence":  { "type": "string", "enum": ["high", "medium", "low"] }
-        }
-      }
-    },
-    "warnings": {
-      "type": "array",
-      "items": { "type": "string" },
-      "description": "Anything the coach should know, such as unclear handwriting or an unknown name."
-    }
-  }
-}
-```
-
-### Example
-
-Meeting: group, 2026-11-17 (Tuesday), attendees P07 Jay Carter (#12, WR, nickname "JC") and P09 Marcus Lee (#4, WR).
-
-Note:
-> Great hands from JC today. #4 keeps drifting on his slants, needs to stay on his landmark. Both WRs: extra route work before Friday. Marcus also mentioned his ankle is sore, trainer appt Thursday.
-
-Extracted (abridged):
-
-```json
-{
-  "records": [
-    { "target": { "scope": "player", "player_id": "P07", "mention": "JC", "match_method": "nickname", "group_label": null },
-      "topic": "Football Skills", "skill": "Receiving", "feedback_type": "Praise",
-      "feedback": "Great hands today.", "action_item": {"task": null, "deadline_text": null, "deadline_date": null},
-      "source_text": "Great hands from JC today.", "confidence": "high" },
-    { "target": { "scope": "player", "player_id": "P09", "mention": "#4", "match_method": "jersey_number", "group_label": null },
-      "topic": "Football Skills", "skill": "Route Running", "feedback_type": "Improvement",
-      "feedback": "Drifting on slants; needs to stay on his landmark.", "action_item": {"task": null, "deadline_text": null, "deadline_date": null},
-      "source_text": "#4 keeps drifting on his slants, needs to stay on his landmark.", "confidence": "high" },
-    { "target": { "scope": "group", "player_id": null, "mention": "Both WRs", "match_method": "position_group", "group_label": "WR" },
-      "topic": "Training & Conditioning", "skill": "Route Running", "feedback_type": null, "feedback": null,
-      "action_item": { "task": "Extra route work", "deadline_text": "before Friday", "deadline_date": null },
-      "source_text": "Both WRs: extra route work before Friday.", "confidence": "medium" },
-    { "target": { "scope": "player", "player_id": "P09", "mention": "Marcus", "match_method": "first_or_last_name", "group_label": null },
-      "topic": "Health & Injury Follow-up", "skill": "Not Applicable", "feedback_type": null,
-      "feedback": null,
-      "action_item": { "task": "Trainer appointment", "deadline_text": "Thursday", "deadline_date": null },
-      "source_text": "Marcus also mentioned his ankle is sore, trainer appt Thursday.", "confidence": "high" }
-  ],
-  "warnings": []
-}
-```
-
-The backend then resolves "before Friday" to 2026-11-20 and "Thursday" to 2026-11-19, expands the WR group record into one action item each for P07 and P09, and tags the ankle record as sensitive.
-
----
-
-## 9. Backend validation and post-processing
-
-Aivana checks the response's **shape and types**, not whether the facts are correct. The backend adds these checks in code:
-
-| Check | What happens on failure |
-|---|---|
-| `player_id` exists in the roster and is a meeting attendee | Record set to `unmatched` and flagged for the coach. |
-| `topic`, `skill`, `feedback_type` are allowed values | Enforced by the schema; double-checked in Pydantic. |
-| Source evidence | Exact quotes pass; case/whitespace-only matches recover the original verbatim excerpt. Otherwise the draft is low confidence and cannot save until its quote is corrected or the record removed. Fuzzy matches are not silently accepted. |
-| `deadline_date` is a valid date and not before the meeting date | Cleared to `null` and flagged. |
-| Group label maps to a roster position group | Kept as one group record for the coach to assign. |
-
-### Relative deadlines (done in code)
-
-`deadline_text` such as "by Friday", "tomorrow", or "in 3 days" is resolved with the meeting date as the base date. Vague phrases such as "next week"/"sometime next week" stay null for coach review; the app does not invent a Monday deadline. The resolved date is shown next to the original phrase ("before Friday → Fri, Nov 20"). If the phrase cannot be resolved, the deadline stays empty and the review screen highlights it. Explicit “this Friday” on a Friday means that day; bare same-day weekday phrases are flagged as ambiguous, and “next Friday” means the next occurrence.
-
-### Validation loop
-
-1. Call Aivana with the schema.
-2. For valid-shape drafts with hard content issues (unknown/ambiguous player, unsupported quote, invalid category), make at most **one** corrective model call with a short error list. HTTP/schema/auth/balance failures are not automatically retried; truncated extractions are rejected and must be shortened.
-3. If the retry still fails, show the **partial results** with the problem records highlighted. The extraction never silently fails, and the coach can always add records by hand.
-
-### Confidence and review priority
-
-The review screen sorts and colors records: `unmatched` and `low` first (red), then `medium` (amber), then `high` (green). Coaches know where to look first.
-
-### Edit tracking
-
-Drafts and raw structured output are kept separately in `extraction_runs`; they never appear in approved history or prep context. Approval uses the extraction ID and verifies the meeting did not change, then saves records and `record_edits` atomically. The edit log records added/deleted/edited/unchanged drafts with field-level before/after values. Duplicate approval is rejected. A coach-edit rate is not a factual accuracy score; the Level 3 benchmark/stat remains planned.
-
----
-
-## 10. Data model
-
-**Implemented storage:** `meetings(id, body)` holds approved meeting JSON, preserving legacy records. Schema-v2 items retain the existing UI fields plus topic/confidence/matching/deadline metadata. Shared team feedback uses one item with `player_ids`; explicit team tasks expand to per-player items. `extraction_runs(id, body, saved_meeting_id)` contains drafts/raw model output, and `record_edits` contains atomic field changes. The relational design below is a proposed future migration, not the current on-disk layout.
-
-SQLite tables (simplified):
-
-```
-players
-  id TEXT PK            -- e.g. "P07" (synthetic)
-  full_name TEXT
-  nickname TEXT NULL
-  jersey_number INTEGER
-  position TEXT         -- QB, WR, RB, OL, DL, LB, DB, K/P ...
-  position_group TEXT
-
-meetings
-  id INTEGER PK
-  meeting_type TEXT     -- individual | group | team
-  meeting_date DATE
-  raw_note TEXT         -- original note text (or transcription)
-  note_source TEXT      -- typed | pasted | photo
-  created_at TIMESTAMP
-
-meeting_attendees
-  meeting_id INTEGER FK -> meetings.id
-  player_id TEXT FK -> players.id
-
-extraction_runs
-  id INTEGER PK
-  meeting_id INTEGER FK
-  ai_output_json TEXT   -- raw structured response, for audit and accuracy
-  request_id TEXT       -- Aivana request_id for debugging
-  input_tokens INTEGER
-  output_tokens INTEGER
-  credits REAL
-  retried BOOLEAN
-  created_at TIMESTAMP
-
-records                  -- only coach-approved records
-  id INTEGER PK
-  meeting_id INTEGER FK
-  player_id TEXT FK NULL -- NULL for team-level records
-  scope TEXT             -- player | group | team
-  group_record_id TEXT NULL
-  topic TEXT
-  skill TEXT
-  feedback_type TEXT NULL
-  feedback TEXT NULL
-  source_text TEXT
-  confidence TEXT
-  sensitive BOOLEAN
-  approved_at TIMESTAMP
-
-action_items
-  id INTEGER PK
-  record_id INTEGER FK -> records.id
-  player_id TEXT FK
-  task TEXT
-  deadline_text TEXT NULL
-  due_date DATE NULL
-  status TEXT            -- open | done
-  completed_at TIMESTAMP NULL
-  -- "overdue" is computed in code: status = open AND due_date < today
-
-record_edits
-  id INTEGER PK
-  extraction_run_id INTEGER FK
-  record_index INTEGER
-  field TEXT             -- e.g. "skill", "player_id", "due_date"
-  ai_value TEXT
-  coach_value TEXT
-  action TEXT            -- edited | deleted | added | unchanged
-```
-
----
-
-## 11. API endpoints
-
-The browser calls the local FastAPI backend through Vite’s `/api` proxy; it never calls Aivana directly.
-
-### Implemented routes
-
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/api/health` | Backend/key-presence health; does not validate the key with Aivana. |
-| `GET` | `/api/meta/categories` | Shared topics, skills, match methods, confidence values, schema version. |
-| `GET` | `/api/meetings` | All approved meetings; frontend derives directory/timeline/action views. |
-| `POST` | `/api/extract` | `{title,date,meeting_type,attendees,note,mode}` → reviewable `items`, `warnings`, `origin`, `extraction_id`, `schema_version`. No approved records are saved. |
-| `POST` | `/api/meetings` | Approval/save, including `approved:true`, schema-v2 items, and the extraction ID when extracted. Manual additions are supported. |
-| `POST` | `/api/meetings/import` | Idempotent migration of older reviewed Demo browser history. |
-| `PATCH` | `/api/meetings/{meeting_id}/items/{item_id}` | Complete/reopen an action with `{completed: true/false}`. |
-| `GET` | `/api/players/{player_id}/prep` | SSE brief from up to ten non-sensitive approved records. |
-| `POST` | `/api/assistant` | Single-player question with optional skill/topic/date/action/search filters; returns checked citations and supporting records. |
-
-Separate roster/timeline endpoints, `/api/attention`, transcription, exports, and insights are planned. The current frontend reads the shared roster fixture and approved meetings. There is no public hosting/authentication boundary; run locally with synthetic data.
-
-### AI Assistant
-
-Open **AI Assistant** in the sidebar, **Ask about this player** on a timeline, or **Ask about these actions** on the Action board. The Action board passes its player, category (including legacy categories), status, and search filters; choose one player if the board showed everyone. Suggested prompts fill the question and action scope for the coach to submit.
-
-`POST /api/assistant` accepts `player_id`, `question` (1–800 characters), `mode`, and optional `filters`: `skill`, `topic`, `start`, `end`, `status`, `actions_only`, `search`, and inherited Action-board `category`. Dates filter meeting dates. Questions are independent; chat history and questions are not stored. Retrieval uses keyword overlap after filtering, ranks by overlap and recency, and supplies at most 12 records. This is bounded keyword retrieval, not semantic search; use explicit subject words or broaden the filters if relevant records are missed.
-
-Live makes one structured Aivana call with a 1200-token output cap. Each factual statement requires known source IDs; invalid citations or truncated output fail the request. The UI maps those IDs to stored meeting dates and exact timeline records. This validates citation membership, not factual entailment; coaches must check the supporting records. Suggestions are separately labeled discussion questions. Full notes and quotes are not sent to the assistant model. No matching context returns without an AI call. Demo lists saved excerpts and explicitly labels them as application output.
-
-Example provider answer:
-
-```json
-{
-  "statements": [{"text": "The coach assigned coverage-clip review.", "source_ids": ["S1"]}],
-  "suggestions": ["What did you learn from the coverage clips?"]
-}
-```
-
-The HTTP response also includes `sources` (source ID, meeting/record IDs, date, title, and approved record fields), `matched_count`, `context_count`, `limited`, `origin`, `player_id`, and `question`. Counts and date/status comparisons come from code. Sensitive records are excluded even when shown in another view. Group/team chat is not implemented; shared feedback may appear only within the selected player's history.
-
----
-
-## 12. Error handling and token management
-
-### Aivana errors
-
-| Status | Meaning | App behavior |
-|---|---|---|
-| 400 / 422 | Invalid request or schema | Logged with `details`; not retried. Coach sees "Extraction failed, you can add records manually." |
-| 401 / 403 | Key missing, invalid, or revoked | Clear admin message: check `AIVANA_API_KEY`. Not retried. |
-| 402 | Token balance empty | Friendly banner: "AI is unavailable (token balance)". Manual entry still works. |
-| 413 | Request too large | Ask the coach to split the note or use a smaller photo. |
-| 429 | Rate limit | Surface a clear error; user deliberately retries later. No automatic HTTP retry loop. |
-| 502 / 504 | Aivana could not finish / timed out | Surface the error and allow manual entry. Invalid/truncated extraction is not approved. |
-| Network error | Connection failed | Surface the error; retain any prior drafts. No automatic HTTP retry. |
-
-Raw structured extraction output and normalized drafts are logged separately from approved records. Detailed transport usage/request-ID logging remains planned. `finish_reason: length` is rejected rather than saved as partial output. At most one corrective call is used for valid-shape drafts with content-validation failures; it is not a general retry policy.
-
-### Bad input
-
-- Empty or very short notes are rejected before any API call.
-- Notes over 12,000 characters are rejected; long output may still require much shorter notes under the workspace’s 2048-token cap.
-- Unknown/duplicate attendees and invalid date formats are rejected. Bad model targets become unmatched drafts for coach review.
-
-### Token management
-
-- Send only the **attendees'** roster rows, not all 25 players, in a compact one-line format.
-- Set `max_tokens` on every call.
-- The question box sends only **filtered** records (by player, skill, topic, date), capped at 12 entries, with a visible context-limit notice.
-- Prep briefs use only the player's last N records and open action items.
-- No PDFs are sent to Aivana. Photo input remains planned.
-- No AI calls inside render loops. Extraction runs retain drafts for approval, but a new deliberate extraction makes a new call.
-- A token-usage admin panel remains planned.
-
----
-
-## 13. Privacy, safety, and synthetic data
-
-> **All players, notes, and records in this project are synthetic.** No real names, records, or personal information about players, students, or staff are used anywhere in the app, the repository, or the demo.
-
-### API key safety
-
-- The Aivana key is read from `AIVANA_API_KEY` on the backend only.
-- `.env` is in `.gitignore`. Only `.env.example` with empty values is committed.
-- The key never appears in browser code, logs, error messages, or the repository.
-
-### AI guardrails
-
-- The AI records what the coach said. It does **not** describe a player's character or attitude on its own.
-- The AI does **not** diagnose injuries, recommend treatment, determine medical clearance, or decide insurance coverage.
-- The AI does **not** invent feedback, tasks, deadlines, or facts. Missing values stay `null`.
-- Every record shows its source text, and nothing is saved without coach approval.
-
-### Sensitive-topic handling
-
-- Records with topic `Health & Injury Follow-up` or `Insurance & Administration` are tagged `sensitive`.
-- Sensitive records store only what the coach wrote, with no AI-added detail.
-- Sensitive record content is hidden from directory snapshots/radar, and from timelines/action lists until the coach selects the explicit show-sensitive toggle. Full source notes containing sensitive entries are withheld while that toggle is off. This is a local UI filter, not an access-control system.
-- Sensitive records are always excluded from preparation and AI Assistant context. Team themes remain planned.
-
----
-
-## 14. Testing and accuracy measurement
-
-### Regression tests (offline, Aivana mocked)
-
-- Roster matching and `unmatched` handling
-- Relative deadline resolution ("by Friday" from a Tuesday meeting date)
-- Group fan-out into per-player action items
-- Overdue computation, player summaries, and sensitive previews (attention flags remain planned)
-- Validation loop: unknown `player_id`, missing source text, bad dates
-- Error handling for mocked 402, 429, and 502 responses
-
-### Extraction accuracy test (Level 3)
-
-**Planned.** Current author-written reference answers are in `data/synthetic/expected.json`; live spot checks are documented separately. A future accuracy runner should use independent labels and report:
-
-| Field | Metric |
-|---|---|
-| Player match | exact match on `player_id` |
-| Topic, skill, feedback type | exact match |
-| Action item present | precision and recall |
-| Due date (after resolution) | exact match |
-| Invented records | count of records with no matching label (should be 0) |
-
-### Live accuracy from coach edits
-
-The `record_edits` log captures coach changes. A future edit-rate display must not call unchanged fields factually correct: coach edits are not an independently measured extraction-accuracy score.
-
-### Tricky synthetic test notes
-
-1. **Multiple players in one note**, with separate feedback for each.
-2. **Vague deadline** ("sometime next week", "before the Michigan game").
-3. **Injury mention** that must be recorded without diagnosis and tagged sensitive.
-4. **Nickname and jersey number** references ("JC", "#4").
-5. **Ambiguous name** (two attendees named Chris) that must come back `unmatched`.
-6. **Group instruction** ("all DBs") that fans out to each attendee.
-7. **Away-game trip note** ("Team meeting: bus leaves 6 AM Friday for the away game, travel forms due Wednesday") that is classified as Travel & Away Games and creates a team-wide action item.
-
----
-
-## 15. Demo script (3 to 5 minutes)
-
-| Time | What to show |
-|---|---|
-| 0:00 to 0:30 | **Problem.** Show the dashboard: saved coaching conversations and open/overdue actions. |
-| 0:30 to 1:45 | **Core flow.** Load the individual Avery quarterback sample. Extract in Live, inspect player attribution and exact source quotations, and edit one field. |
-| 1:45 to 2:30 | **Approval.** Show that save requires approval, then approve and save. Open Avery's timeline and its original source note. |
-| 2:30 to 3:15 | **Follow-up.** Open the Action board, filter by player/status, complete an action, then reopen it. |
-| 3:15 to 4:15 | **Level 2 assistant.** Use Jordan's seeded records. Ask “What did I tell Jordan about coverage?” in Live. Open a date citation and its timeline record. Explain that only filtered approved records were sent. |
-| 4:15 to 4:45 | **Second Aivana feature.** Start Jordan's streamed preparation brief from his timeline. |
-| 4:45 to 5:00 | **Close.** Coach approval, exact evidence, code-computed dates/counts, synthetic data, and the organizer-pack validation limitation. |
-
-Backup plan: if the network or Aivana is down, show a saved extraction from a previous run (clearly labeled as recorded) and the manual entry path.
-
----
-
-## 16. Known limits
-
-- Extraction quality depends on how clearly the note is written. Very short or shorthand notes produce more `low` confidence and `unmatched` records.
-- Aivana validates the JSON shape, not the facts. The coach review step is the final check.
-- Relative deadline phrases tied to events ("before the Michigan game") cannot be resolved without a schedule and are left for the coach to set.
-- Handwriting recognition may misread messy notes. The coach must correct the transcription before extraction.
-- Name matching depends on the nicknames and jersey numbers in the synthetic roster.
-- Single-user app: demo/demo is a local access shortcut, not authentication; signup/other accounts are previews. No roles or multi-coach permissions.
-- SQLite is fine for a demo but is not set up for concurrent multi-user use.
-- Free-tier token budget (1M tokens per student) limits how many extractions and accuracy tests can run.
-- Not a travel planner: trip notes are recorded, but the app does not book or price travel.
-- Not a medical, insurance, or analytics system. Sensitive topics are recorded only as the coach wrote them.
-- All data is synthetic. The app has not been tested with real coaching staff.
-
----
-
-## 17. Roadmap
-
-| Status | Item | Level |
-|---|---|---|
-| Implemented; live individual browser flow passed; organizer-data QA pending | Meeting form, structured extraction, source highlighting, manual/edit/remove/approve, shared SQLite, timelines, open/overdue actions | 1 |
-| Implemented; live spot checks passed | Confidence/unmatched flags, attendee name/nickname/jersey matching, Python deadlines, group/team expansion, bounded correction, edit audit | 1 |
-| Implemented; one real HTTP answer checked, browser QA pending | Single-player AI Assistant with filtered records and date/source links | 2 |
-| Implemented; live stream checked | Streamed one-on-one prep brief from approved non-sensitive context | 2 |
-| Planned | Players needing attention (computed in code) | 2 |
-| Stretch | Handwritten note photos | 3 |
-| Stretch | `.ics` follow-up reminders | 3 |
-| Stretch | Team themes dashboard and action-item timing analysis | 3 |
-| Stretch | Extraction accuracy test on labeled notes | 3 |
-| Future | Player progress stages per skill (for example, Introduced → Practicing → Consistent) set by the coach | Beyond |
-| Future | Voice dictation of notes | Beyond |
-| Future | Multi-coach accounts with role-based access to sensitive records | Beyond |
-
----
-
-## 18. Judging rubric map
-
-| Criterion (points) | Where this project addresses it |
-|---|---|
-| Core functionality (30) | Section 2, Level 1: full note → extraction → review → save → timeline → action items flow on the data pack. |
-| Use of Aivana (20) | Sections 6 and 8: strict JSON Schema for extraction/assistant, streaming prep brief, `max_tokens`, no calculations left to the model. |
-| Depth (15) | Implemented Level 2 single-player assistant and streamed prep brief. Attention list and Level 3 features remain planned. |
-| Reliability and data handling (15) | Sections 9 and 12: validation loop, roster checks, error handling for 401/402/429/502, coach approval, no invented facts. |
-| Usability (10) | Side-by-side review with highlighted source text, confidence colors, dropdowns for unmatched players. |
-| Demo and documentation (10) | Section 15 demo script; this README covers running the app, Aivana features, and known limits; key kept out of the repo. |
-
----
-
-## 19. Project structure
-
-```text
-backend/
-  main.py                 # FastAPI routes, bounded corrective extraction, prep SSE
-  aivana.py               # Server-side HTTP/SSE adapter
-  assistant.py            # Filtered retrieval and citation validation
-  config.py               # Explicit private backend/.env loading
-  core.py                 # Approved SQLite meetings, draft runs, field edit audit
-  extraction_schema.py    # Provider-compatible structured contract
-  extraction.py           # Matching, evidence checks, group/team normalization
-  dates.py                # Deterministic, conservative deadlines
-frontend/
-  src/                    # Vanilla JS, BGSU Sass, access/workspace/review views
-  test/                   # Node regression checks
-  vite.config.js          # Frontend 5174, backend proxy 8001
-data/
-  categories.json         # Starter suggestions (open categories) + review metadata lists
-  synthetic/              # Original football practice roster, notes and references
-  demo.json               # Generated shared app fixtures
-scripts/
-  build_demo_data.py
-  verify_backend.py       # Disposable no-AI checks; --live is explicit/paid
-sources/                  # Organizer briefs/emails/guide, NOT a player-data pack
-tests/                    # Python unittest suite with mocked AI
-```
-
-*Built for the 2026 BGSU Hackathon by picInfiniti. Synthetic data only. No deployment or push is implied by local commits.*
+This project has no license file yet; all rights are reserved by the authors.

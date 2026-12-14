@@ -1,6 +1,6 @@
 # Falcon Follow-up: page guide and demo script
 
-Everything runs on one computer: FastAPI on port 8001, the Vite app on port 5174 and one SQLite file (`backend/coach.sqlite3`). Film files and drawings go in `data/film/`. The Aivana key stays in `backend/.env`, and the browser never calls Aivana.
+A page-by-page guide to the coach workspace. The app runs as a Django server (port 8002; the page on 5175 during development) with one SQLite file (`backend_django/falcon.sqlite3`). Film files and drawings go in `data/film/`, note photos in `backend_django/falcon_files/`. Setup: [installation.md](installation.md). What is tested: [features.md](features.md). The Aivana key stays in `backend/.env`, and the browser never calls Aivana.
 
 **Demo vs Live (top bar).** Demo makes **no AI calls**: recaps, recommendations, film recaps and voice clean-up are built by code from your saved records, and are labelled "Demo · made by code". Reading handwriting and photos needs Live. Live sends only what each feature needs to Aivana through the backend, checks every answer (sources must be saved records, and dates are computed in code), shows "By Aivana", and falls back to the code answer or a clear error (bad key, no balance, rate limit, timeout). Both modes use the same saved data.
 
@@ -21,7 +21,7 @@ Everything runs on one computer: FastAPI on port 8001, the Vite app on port 5174
 
 ## Other questions from the coach's report
 - **Quick Note**: the ✎ button at the bottom right of every page opens a small panel (title, note, notebook, related player, related meeting). It suggests the player when you are on a player's page and saves into the Coach's notebook.
-- **Account menu**: My profile, Settings, Help & Q&A, and the line "Local demo · one coach on this computer". **There is no Sign out**, because the app has no accounts: "demo/demo" only opens the workspace on this computer. Real sign-in would need user accounts, hashed passwords, sessions, per-coach data and HTTPS hosting (see `docs/profile-notebook-review.md`).
+- **Account menu**: My profile, Settings, Team & invites, Help & Q&A, the signed-in email and role, and **Sign out**.
 - **Settings page**: Profile (name, role, photo); Team & season (team name, season dates, game day); Calendar (default view, show assignment deadlines); Privacy & notifications (player names in exports, off by default; bell alerts).
 - **Folders (Home)**: built-in views All notes, Private, Player meetings, Game plans, Film observations, plus your own folders (create, rename, archive, delete). A note has one optional folder; moving changes only the folder; deleting a folder moves its notes to No folder. Search covers every folder.
 - **"Who played?"**: on an Official game in the Schedule. "Games played X of Y" counts official games with a saved list only; nothing shows until one is saved.

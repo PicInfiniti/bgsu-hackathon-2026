@@ -211,7 +211,7 @@ $('#close-status-toast').addEventListener('click', () => { clearTimeout(statusTi
 async function api(path, body, method = 'POST') {
   let res;
   try { res = await fetch(`/api${path}`, {method, headers:{'Content-Type':'application/json'}, ...(body === undefined ? {} : {body: JSON.stringify(body)})}); }
-  catch { throw Error('Shared notebook unavailable. Start FastAPI on port 8001; both Demo and Live use SQLite.'); }
+  catch { throw Error('The notebook cannot be reached right now. Check that the server is running, then reload the page.'); }
   if (res.status === 401) { location.replace('/login'); throw Error('Please sign in.'); }
   if (res.status === 204) return null;
   let data; try { data = await res.json(); } catch { throw Error('Backend unavailable or returned an invalid response. Start FastAPI on port 8001.'); }

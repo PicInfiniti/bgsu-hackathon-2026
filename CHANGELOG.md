@@ -1,0 +1,54 @@
+# Changelog
+
+Dates are when the work was committed. The current version is on the `public-demo` branch; the hackathon submission is
+on `main`.
+
+## Unreleased: consolidation (December 2026)
+
+Focus: make what exists reliable, tested and documented. No large new features.
+
+**Added**
+- Security and isolation test suite: every route checked for visitors, players and the coach; cross-player isolation;
+  zero Aivana calls with Private mode on, on all 8 AI routes; no player names in AI payloads; encryption at rest; accuracy replay.
+- Browser tests (Playwright) for the coach and player workflows and the phone layout.
+- GitHub Actions CI: backend, frontend, browser tests, pip-audit, npm audit and a gitleaks secret scan, with no secrets.
+- "Check who this is about": marks a draft whose quote is about a different player.
+- Privacy settings: health and insurance sentences stay on the server before extraction (on by default); unapproved drafts
+  can be deleted after a set number of days (off by default).
+- Content Security Policy on the app page; a limit on wrong invite codes.
+- Documentation: installation (tested on Windows from a clean clone), features with their tests, architecture, AI extraction,
+  API reference, database, privacy and security, testing, roadmap, hackathon; this changelog, SECURITY.md and CONTRIBUTING.md.
+
+**Changed**
+- One name everywhere: Falcon Follow-up, a football coaching and player development workspace.
+- Ask Aivana skips records with a health or insurance topic, as the player app and the preparation brief already did.
+- The online demo encrypts its made-up data with a fresh key at every start.
+- Tests no longer read the keys in a local `backend/.env`.
+
+**Fixed**
+- Find homework with Private mode on now falls back to code-only drafts instead of an error.
+- Quick page switches in the player app could show the wrong page.
+- Unused code left from the FastAPI-to-Django move was removed.
+
+## Earlier in December 2026
+
+- Online demo mode for a free Render deployment: made-up data reset nightly, locked down, Private mode forced on.
+- Phone and tablet layout; Type, Voice, Pen and Photo switcher in notes.
+- Out-of-tokens handling: friendly AI-off messages, a token budget that stops calls, notices at 80% and 95%.
+- Guided tour per account.
+
+## November 24–26, 2026: Django version
+
+- Moved from FastAPI to Django 5 area by area, then removed the temporary bridge.
+- Coach and player accounts with Argon2 passwords, invites, sessions with CSRF, sign-in limits, server-side access rules.
+- Player app: own homework, calendar, private notes, shared film and boards.
+- Team chat with groups, block and report; voice and video calls between browsers.
+- Encryption at rest, Private mode, and name codes before any AI call.
+- AI usage card and token budget. Import of the original database.
+
+## November 20–21, 2026: hackathon submission (`main`)
+
+- Meeting notes to coach-approved records with Aivana structured output; source quotes, date rules and group fan-out in code.
+- Player timelines, homework board, Ask with sources, streamed preparation brief.
+- Notebook, schedule, film room, playboard and strategy boards.
+- Photo-to-text, voice dictation, calendar export, and a known-answer extraction benchmark.

@@ -43,7 +43,7 @@ Nothing is marked as verified without one.
 | Shared instructions for groups, "Give to everyone in this meeting" | Implemented, tested | legacy: `test_grouping.py`; js: `shared-groups.test.js` |
 | Deadlines resolved by code from the note's date | Implemented, tested | legacy: `test_extraction.py` |
 | Homework board: filter, sort, mark done or reopen | Implemented, tested, browser-tested | dj: `test_approval_completion_and_duplicates`; js: `action-board.test.js`; e2e: `homework board › marks homework done` |
-| The player sees their own homework; sensitive records are hidden from them | Implemented, browser-tested | e2e: `coach-meeting.spec.js` (Jordan sees his homework, not Taylor's). Sensitive filter in `features/views.py::homework`. A dedicated test is part of the isolation suite (next step) |
+| The player sees their own homework; sensitive records are hidden from them | Implemented, tested, browser-tested | dj: `test_security_suite.py::test_homework_is_only_the_players_own_and_never_sensitive`; e2e: `coach-meeting.spec.js` (Jordan sees his homework, not Taylor's) |
 | Prepared sample meetings, working with no AI | Demo-only, tested | js: `demo-extraction.test.js` |
 | Confidence labels on drafts | Implemented | The measured calibration is poor ("high" right 60%, "low" 83%: see `STATS-REPORT.md`). Planned: replace the colours with "check this" hints |
 
@@ -101,9 +101,12 @@ Nothing is marked as verified without one.
 | Feature | Status | Evidence |
 |---|---|---|
 | Ask Aivana side panel: answers from saved records, with sources | Implemented, tested, browser-tested | dj: `test_eval_39.py` (39 synthetic cases), `test_recap_ask_answers_and_the_streamed_brief_on_django`; e2e: `Ask Aivana answers from saved records` |
-| Private mode: no AI call at all; on by default | Implemented, tested, browser-tested | dj: `test_private_mode_means_no_ai_call_and_live_payloads_are_pseudonymized`, `test_private_mode_is_forced_on_in_the_demo_even_if_the_setting_says_off`; e2e: `settings › Private mode is on by default` |
+| Private mode: no AI call at all; on by default | Implemented, tested, browser-tested | dj: `test_private_mode_means_no_ai_call_and_live_payloads_are_pseudonymized`, `test_private_mode_is_forced_on_in_the_demo_even_if_the_setting_says_off`; e2e: `settings › Private mode and keeping health sentences local are on by default` |
 | Names replaced with codes before anything is sent to Aivana | Implemented, tested | dj: `test_private_mode_means_no_ai_call_and_live_payloads_are_pseudonymized`; legacy: `test_security.py` |
 | Health and insurance records never sent to Ask or preparation | Implemented, tested | dj: `test_ask_never_reads_records_with_a_sensitive_topic_even_without_the_flag`; legacy: `test_preparation.py` |
+| Health and insurance sentences kept on the server before extraction (Settings → Privacy, on by default) | Implemented, tested, browser-tested | dj: `test_privacy_controls.py::test_extraction_never_sends_health_sentences_when_on`; e2e: `settings` |
+| Unapproved drafts deleted after a set number of days (off by default) | Implemented, tested, browser-tested | dj: `test_privacy_controls.py::test_old_unapproved_drafts_are_deleted_only_when_the_coach_sets_days`; e2e: `settings` |
+| Every route checked for visitors, players and the coach; isolation between players | Implemented, tested | dj: `test_security_suite.py` (reads the route list from Django) |
 | AI usage card and monthly token budget (notices at 80 and 95%, stop at 100%) | Implemented, tested | dj: `test_ai_usage.py`, `test_budget_at_100_percent_stops_calls_before_anything_is_sent_and_header_notices_at_80_and_95` |
 | Out of tokens, busy, key or service problems: friendly message, notes kept, other features keep working | Implemented, tested | dj: `test_each_aivana_error_becomes_a_friendly_ai_off_answer`, `test_other_features_keep_working_while_ai_is_off`; js: `ai-status.test.js`. Checked by hand 2026-12-13 (desktop and 390 px) |
 | Team-level Ask Aivana (questions across players) | Planned | — |
