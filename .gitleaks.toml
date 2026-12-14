@@ -1,0 +1,14 @@
+# Secret scan settings for CI. The default rules stay on; only the made-up demo values below are allowed.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic demo values, documented as public (see SECURITY.md)"
+regexes = [
+  '''Falcons-Demo-2026''',   # password of the made-up demo accounts on a local install; the online demo uses random ones
+  '''test-only-not-secret''',
+  '''e2e-only-''',
+]
+paths = [
+  '''frontend/package-lock\.json''',
+]
