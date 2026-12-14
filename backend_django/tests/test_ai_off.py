@@ -130,3 +130,16 @@ def test_other_features_keep_working_while_ai_is_off():
     aivana._mark('out_of_tokens')
     assert c.get('/api/notes').status_code == 200
     assert c.get('/api/settings').status_code == 200
+
+
+def test_private_mode_find_homework_uses_code_only_and_never_calls_aivana():
+    c = signed_in()
+    send(c, 'patch', '/api/settings', {'privacy': {'private_mode': True}})
+    from backend.core import DEMO
+    p = DEMO['players'][0]
+    meeting = {'title': 'Check-in', 'date': '2026-11-20', 'meeting_type': 'individual', 'attendees': [p['id']],
+               'note': f"{p['name']} needs to watch the red zone film before Friday."}
+    with patch.dict('os.environ', {'AIVANA_API_KEY': KEY}), patch('urllib.request.urlopen') as sent:
+        r = send(c, 'post', '/api/extract', {**meeting, 'mode': 'live'})
+    assert sent.call_count == 0
+    assert r.status_code == 200 and r.json()['origin'] == 'code' and len(r.json()['items']) == 1

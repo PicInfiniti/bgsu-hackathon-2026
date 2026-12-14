@@ -89,8 +89,8 @@ def extract(request):
                     with feature('Extraction', request.user):
                         payload = aivana.extract(meeting, players, errors=errors)  # names are pseudonymized inside; Private mode blocks it
                 except aivana.AivanaError as error:
-                    if not attempt and error.kind in aivana.OFF_KINDS:
-                        # AI is off (out of tokens, busy, key, down): code-only drafts plus adding by hand; the note is kept.
+                    if not attempt and (error.kind in aivana.OFF_KINDS or error.kind == 'private'):
+                        # AI is off (Private mode, out of tokens, busy, key, down): code-only drafts plus adding by hand; the note is kept.
                         from backend.extraction import code_extract
                         items, origin, errors = code_extract(meeting, players), 'code', None
                         warnings = [friendly(error), 'These drafts were found by code, not AI. Check each one, or add homework by hand.' if items else 'No homework was found by code. Add homework by hand.']

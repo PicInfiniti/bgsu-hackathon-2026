@@ -146,7 +146,9 @@ export function startPlayerApp(root, user) {
     return '<p class="pa-empty">This film can\'t play in the browser yet.</p>';
   }
 
+  let showTicket = 0;
   async function show(next) {
+    const ticket = ++showTicket;   // a slower, older page load must never replace the page the player opened last
     page = next;
     $('[data-chat]').hidden = page !== 'chat'; $('[data-content]').hidden = page === 'chat';
     if (page === 'chat') chat.show(); else chat.hide();
@@ -155,8 +157,10 @@ export function startPlayerApp(root, user) {
     $('[data-title]').textContent = label; document.title = `${label} | Falcon Follow-up`;
     if (page === 'chat') return;
     $('[data-content]').innerHTML = '<p class="pa-empty">Loading…</p>';
-    try { $('[data-content]').innerHTML = await pages[page](); }
-    catch (error) { $('[data-content]').innerHTML = `<section class="pa-card"><p class="pa-empty">${esc(error.message)}</p></section>`; }
+    let html;
+    try { html = await pages[page](); }
+    catch (error) { html = `<section class="pa-card"><p class="pa-empty">${esc(error.message)}</p></section>`; }
+    if (ticket === showTicket) $('[data-content]').innerHTML = html;
   }
 
   mountAiStatus(root.querySelector("[data-ai-status]"), { api, role: "player" }); // players see only "AI help isn't available right now"
@@ -181,7 +185,7 @@ export function startPlayerApp(root, user) {
   function runTour() {
     startTour('player', { onEnd: (how) => { user.tours = { ...user.tours, player: how }; rememberTour('player', how).catch(() => {}); } });
   }
-  api('/me').then(data => { me = data; if (data.player) $('[data-name]').textContent = data.player.name; show('home');
+  api('/me').then(data => { me = data; if (data.player) $('[data-name]').textContent = data.player.name; if (!showTicket) show('home');
     if (shouldStart(user, 'player') && !tourActive()) setTimeout(runTour, 500); })
     .catch(error => { $('[data-content]').innerHTML = `<section class="pa-card"><p class="pa-empty">${esc(error.message)}</p></section>`; });
 }
