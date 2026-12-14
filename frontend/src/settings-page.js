@@ -56,6 +56,10 @@ export function renderSettings(root, { getSettings, saveSettings, notify, onChan
     <form class="panel settings-card" data-settings-form="privacy"><h3>Privacy &amp; notifications</h3>
       <label class="check-line"><input type="checkbox" name="private_mode" ${privacy.private_mode !== false ? 'checked' : ''}> <strong>Private mode</strong>: make no AI calls at all</label>
       <p class="muted">On by default. When off, Live features send text to Aivana with player names, nicknames and jersey numbers replaced by codes (for example P02a); the answer is mapped back on this computer. Stored notes and names are encrypted when DATA_ENCRYPTION_KEY is set.</p>
+      <label class="check-line"><input type="checkbox" name="hold_back_health" ${privacy.hold_back_health !== false ? 'checked' : ''}> Keep health and insurance sentences on this computer</label>
+      <p class="muted">On by default. Before a note goes to Aivana to find homework, sentences with words such as injury, medical, trainer or insurance are taken out by code. Add a record for them by hand.</p>
+      <label>Delete unapproved drafts after<input name="keep_drafts_days" type="number" min="1" max="3650" step="1" value="${esc(privacy.keep_drafts_days ?? '')}" placeholder="days (empty: keep them)"></label>
+      <p class="muted">Off by default. Drafts you never approved (a copy of the note and the AI answer) are deleted after this many days. Approved records stay.</p>
       <label class="check-line"><input type="checkbox" name="export_names" ${privacy.export_names ? 'checked' : ''}> Include player names in calendar exports</label>
       <p class="muted">Off by default, so a shared calendar shows "Assignment due" without names. You can still change it for one export.</p>
       <fieldset class="settings-kinds"><legend>Show on the bell</legend>${Object.entries(KIND_LABELS).map(([k, v]) => `<label class="check-line"><input type="checkbox" name="kind_${k}" ${s.notification_kinds?.[k] !== false ? 'checked' : ''}> ${esc(v)}</label>`).join('')}</fieldset>
@@ -94,7 +98,7 @@ export function renderSettings(root, { getSettings, saveSettings, notify, onChan
         await saveSettings({ ai_budget: { mode: f.get('mode'), monthly_tokens: num('monthly_tokens'), total_tokens: num('total_tokens'),
           start_date: f.get('start_date') || null, already_used: num('already_used') || 0 } });
       } else {
-        await saveSettings({ privacy: { export_names: f.get('export_names') === 'on', private_mode: f.get('private_mode') === 'on' }, notification_kinds: Object.fromEntries(Object.keys(KIND_LABELS).map(k => [k, f.get(`kind_${k}`) === 'on'])) });
+        await saveSettings({ privacy: { export_names: f.get('export_names') === 'on', private_mode: f.get('private_mode') === 'on', hold_back_health: f.get('hold_back_health') === 'on', keep_drafts_days: f.get('keep_drafts_days') ? Number(f.get('keep_drafts_days')) : null }, notification_kinds: Object.fromEntries(Object.keys(KIND_LABELS).map(k => [k, f.get(`kind_${k}`) === 'on'])) });
       }
       notify('Settings saved.');
       onChanged?.();

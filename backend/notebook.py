@@ -24,7 +24,7 @@ DATA_URL = re.compile(r'^data:(image/(?:png|jpeg));base64,([A-Za-z0-9+/=\s]+)$')
 NOTIFICATION_KINDS = ('review', 'late', 'due_tomorrow', 'next_up', 'recap')
 DEFAULT_SETTINGS = {'game_day': 'saturday', 'day_labels': {}, 'notification_kinds': {k: True for k in NOTIFICATION_KINDS},
                     'team': {'name': None}, 'calendar': {'default_view': 'week', 'show_homework': True},
-                    'privacy': {'export_names': False, 'private_mode': True}, 'tours': {}}
+                    'privacy': {'export_names': False, 'private_mode': True, 'hold_back_health': True, 'keep_drafts_days': None}, 'tours': {}}
 ROLES = ('Head coach', 'Offensive coordinator', 'Defensive coordinator', 'Special teams coordinator', 'Position coach', 'Graduate assistant', 'Analyst', 'Other')
 CALENDAR_VIEWS = ('day', 'week', 'month')
 TOURS = ('welcome', 'film', 'playboard')

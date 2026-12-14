@@ -1,7 +1,7 @@
 """Meetings store on Django models, ported from backend/core.py Store (same methods, same rules, same JSON).
 Validation, fingerprints and shared-record grouping are the same pure functions as before."""
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.db import transaction
 
@@ -108,6 +108,17 @@ def capture_extraction(meeting, items, warnings, origin, raw_output):
     ExtractionRun.objects.create(id=run_id, body=dict(meeting=meeting, items=items, warnings=warnings, origin=origin, raw_output=raw_output,
                                                       created_at=datetime.now().replace(microsecond=0).isoformat()))
     return run_id
+
+
+def delete_old_drafts(days):
+    """Data retention: delete extraction drafts that were never approved (the note copy and the raw AI answer) after `days`.
+    Approved meetings and their edit log are kept."""
+    if not days:
+        return 0
+    cutoff = (datetime.now() - timedelta(days=days)).replace(microsecond=0).isoformat()
+    old = [run.id for run in ExtractionRun.objects.filter(saved_meeting_id__isnull=True) if (run.body or {}).get('created_at', '') < cutoff]
+    ExtractionRun.objects.filter(id__in=old).delete()
+    return len(old)
 
 
 def import_reviewed(records):

@@ -106,9 +106,13 @@ def update_settings(raw):
     if 'privacy' in raw:
         privacy = raw['privacy']
         current = settings()['privacy']
-        if not isinstance(privacy, dict) or any(not isinstance(privacy.get(k, current[k]), bool) for k in ('export_names', 'private_mode')):
+        switches = ('export_names', 'private_mode', 'hold_back_health')
+        if not isinstance(privacy, dict) or any(not isinstance(privacy.get(k, current[k]), bool) for k in switches):
             raise ValueError('Privacy choices are on or off.')
-        changes['privacy'] = {k: privacy.get(k, current[k]) for k in ('export_names', 'private_mode')}
+        days = privacy.get('keep_drafts_days', current['keep_drafts_days'])
+        if days is not None and (isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 3650):
+            raise ValueError('Keep unapproved drafts for 1 to 3650 days, or leave it empty to keep them.')
+        changes['privacy'] = {**{k: privacy.get(k, current[k]) for k in switches}, 'keep_drafts_days': days}
     if 'tour' in raw:
         tour = raw['tour']
         if not isinstance(tour, dict) or tour.get('id') not in TOURS or tour.get('state') not in (*TOUR_STATES, None):

@@ -89,13 +89,19 @@ test('Ask Aivana answers from saved records (code answer while Private mode is o
   await expect(coach.locator('.ask-messages')).toContainText('Jordan', { timeout: 20_000 });
 });
 
-test('settings: Private mode is on by default, in Settings and on the server', async ({ browser }) => {
+test('settings: Private mode and keeping health sentences local are on by default; draft retention saves', async ({ browser }) => {
   const coach = await asCoach(browser);
   await coach.click('#profile-button');
   await coach.click('[data-pp="settings"]');
   const box = coach.locator('input[name=private_mode]');
   await expect(box).toBeChecked();
   expect((await api(coach, '/api/settings', undefined, 'GET')).data.privacy.private_mode).toBe(true);
+  // health and insurance sentences stay local by default; draft retention is off until the coach sets days
+  await expect(coach.locator('input[name=hold_back_health]')).toBeChecked();
+  await coach.fill('input[name=keep_drafts_days]', '30');
+  await coach.locator('[data-settings-form="privacy"] button[type=submit]').click();
+  await expect.poll(async () => (await api(coach, '/api/settings', undefined, 'GET')).data.privacy.keep_drafts_days).toBe(30);
+  expect((await api(coach, '/api/settings', undefined, 'GET')).data.privacy.hold_back_health).toBe(true);
 });
 
 test('invites: a new player joins with the code the coach made', async ({ browser }) => {

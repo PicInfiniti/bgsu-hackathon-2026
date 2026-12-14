@@ -15,6 +15,8 @@ from ai.usage import feature
 from . import store
 from ai.status import error_response, friendly
 from backend.attribution import flag_attribution
+from backend.health_filter import hold_back
+from notes import service as notes_service
 
 
 def body(request):
@@ -22,7 +24,6 @@ def body(request):
 
 
 def note_meeting_link(note_id):
-    from notes import service as notes_service
     try:
         return notes_service.get_note(note_id).get('meeting_id')
     except KeyError:
@@ -84,10 +85,18 @@ def extract(request):
             raw_outputs.append(prepared)
         else:
             errors = None
+            privacy = notes_service.settings()['privacy']
+            sent, held_note = meeting, None
+            if privacy.get('hold_back_health', True):
+                text, held = hold_back(meeting['note'])
+                if held:  # health and insurance sentences stay on this computer
+                    sent = {**meeting, 'note': text}
+                    held_note = (f"{len(held)} sentence{'s' if len(held) != 1 else ''} about health or insurance stayed on this computer and "
+                                    "were not sent to Aivana. Add a record by hand if one is needed.")
             for attempt in range(2):
                 try:
                     with feature('Extraction', request.user):
-                        payload = aivana.extract(meeting, players, errors=errors)  # names are pseudonymized inside; Private mode blocks it
+                        payload = aivana.extract(sent, players, errors=errors)  # names are pseudonymized inside; Private mode blocks it
                 except aivana.AivanaError as error:
                     if not attempt and (error.kind in aivana.OFF_KINDS or error.kind == 'private'):
                         # AI is off (Private mode, out of tokens, busy, key, down): code-only drafts plus adding by hand; the note is kept.
@@ -111,9 +120,12 @@ def extract(request):
             if errors:
                 warnings = list(dict.fromkeys(warnings + errors))
                 warnings.append('Some records require correction. Unmatched players and invalid source quotes cannot be saved.')
+            if held_note and origin == 'aivana':
+                warnings.insert(0, held_note)
         items = annotate_shared_records(items, meeting, players)
         flag_attribution(items, meeting['note'], players)  # "Check who this is about": marked for the coach, never removed
         run_id = store.capture_extraction(meeting, items, warnings, origin, raw_outputs)
+        store.delete_old_drafts(notes_service.settings()['privacy'].get('keep_drafts_days'))  # retention (off unless the coach sets days)
         return Response({'items': items, 'warnings': warnings, 'origin': origin, 'extraction_id': run_id, 'schema_version': 2})
     except ValueError as error:
         return Response({'detail': str(error)}, status=422)
