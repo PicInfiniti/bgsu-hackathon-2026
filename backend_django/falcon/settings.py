@@ -16,7 +16,8 @@ REPO_DIR = BASE_DIR.parent                                 # the repository root
 sys.path.insert(0, str(REPO_DIR))                          # reuse the tested pure-Python modules in backend/
 load_dotenv(os.environ.get('COACH_ENV_FILE', REPO_DIR / 'backend' / '.env'), override=False)
 
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or ('test-only-not-secret' if os.environ.get('FALCON_TESTING') else None)
+_TESTING = bool(os.environ.get('FALCON_TESTING')) or 'pytest' in sys.modules   # the test run (pytest loads settings first)
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or ('test-only-not-secret' if _TESTING else None)
 if not SECRET_KEY:
     raise RuntimeError('Set DJANGO_SECRET_KEY in backend/.env')
 DEBUG = os.environ.get('DJANGO_DEBUG') == '1'
