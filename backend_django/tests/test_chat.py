@@ -106,9 +106,9 @@ def test_delete_block_and_report():
 
 
 def test_messages_are_encrypted_at_rest_and_never_reach_aivana():
-    if not os.environ.get('DATA_ENCRYPTION_KEY'):
-        pytest.skip('DATA_ENCRYPTION_KEY is not set')
-    if True:  # uses the configured key (the demo accounts are encrypted with it)
+    from unittest.mock import patch
+    from cryptography.fernet import Fernet
+    with patch.dict(os.environ, {'DATA_ENCRYPTION_KEY': Fernet.generate_key().decode()}):  # a test key, never this computer's
         coach = signed_in('coach')
         direct = post(coach, '/api/chat/direct', {'user_id': ids()['jordan']}).json()
         post(coach, f"/api/chat/chats/{direct['id']}/messages", {'text': 'SECRET-CHAT-TEXT about Jordan'})
