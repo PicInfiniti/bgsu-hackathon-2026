@@ -23,10 +23,10 @@ $cream: #fff8f2;
 .login-eye { position: absolute; right: 6px; top: 6px; width: 36px; height: 36px; border: 0; background: none; color: #8a5e45; border-radius: 8px; cursor: pointer; display: grid; place-items: center;
   svg { width: 20px; height: 20px; } &:hover { background: #f6e8dc; } }
 .login-error { background: #fff0e8; border: 1px solid #f3b99b; color: #8f2d05; border-radius: 10px; padding: 10px 12px; font-size: .88rem; margin: 0 0 14px; }
-.login-submit { display: block; width: 100%; border: 0; border-radius: 12px; padding: 14px; background: $orange; color: #fff; font: inherit; font-weight: 800; font-size: 1rem; cursor: pointer; text-align: center; text-decoration: none;
+.login-submit { display: block; width: 100%; border: 0; border-radius: 12px; padding: 14px; background: #d24200; color: #fff; font: inherit; font-weight: 800; font-size: 1rem; cursor: pointer; text-align: center; text-decoration: none;
   box-shadow: 0 6px 16px #fd500040; &:hover { background: #e54800; } &:disabled { opacity: .7; cursor: wait; } }
 .login-info { background: #fff; border: 1px solid #efd9c7; border-radius: 12px; padding: 14px 16px; margin-bottom: 18px; line-height: 1.6; font-size: .92rem; }
-.login-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; font-size: .82rem; color: #8a6a57; a { color: $orange; font-weight: 700; text-decoration: none; &:hover { text-decoration: underline; } } }
+.login-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; font-size: .82rem; color: #8a6a57; a { color: #ca4000; font-weight: 700; text-decoration: none; &:hover { text-decoration: underline; } } }
 // The photo: a warm gradient shows until (or unless) login-stadium-photo.jpg is there.
 .login-photo { position: relative; overflow: hidden; background: linear-gradient(160deg, #6b3a22 0%, #4f2c1d 45%, #c8481a 85%, $orange 100%);
   img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } }

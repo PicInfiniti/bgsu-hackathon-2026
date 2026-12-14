@@ -21,7 +21,7 @@ export function renderLogin(root, { signup = false } = {}) {
   document.title = `${signup ? 'Create a team' : 'Sign in'} | Falcon Follow-up`;
   root.innerHTML = `<div class="login">
     <main class="login-panel">
-      <a class="login-brand" href="/login" aria-label="Falcon Follow-up"><span class="login-logo">F.</span><span class="login-rule" aria-hidden="true"></span><span class="login-name">Falcon<small>Follow-up</small></span></a>
+      <a class="login-brand" href="/login"><span class="login-logo" aria-hidden="true">F.</span><span class="login-rule" aria-hidden="true"></span><span class="login-name">Falcon <small>Follow-up</small></span></a>
       <div class="login-body">
         ${signup ? `<h1>Create a team</h1><p class="login-sub">From the film room to the next practice.</p>
           <div class="login-info"><p><strong>Team sign-up opens when the app is hosted online.</strong> On this computer there is one team. Sign in with the demo coach account (see README → Demo accounts), then invite players from <em>Team &amp; invites</em>.</p></div>
@@ -47,7 +47,7 @@ export function renderLogin(root, { signup = false } = {}) {
           <button class="login-submit" type="submit">Sign in</button>
         </form>`}
       </div>
-      <footer class="login-foot">${DEMO ? '<span>Online demo · team picInfiniti · not an official BGSU product</span>' : '<span>New coach? <a href="/signup">Create a team</a></span>'}<span>🔒 Encrypted. Never shared with AI.</span></footer>
+      <footer class="login-foot">${DEMO ? '<span>Online demo · team picInfiniti · not an official BGSU product</span>' : '<span>New coach? <a href="/signup">Create a team</a></span>'}<span>🔒 Private mode is on by default: no AI calls.</span></footer>
     </main>
     <aside class="login-photo" aria-hidden="true"><img src="${PHOTO}" alt="" data-hide-if-missing></aside>
   </div>`;

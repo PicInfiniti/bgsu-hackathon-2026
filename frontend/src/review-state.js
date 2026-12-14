@@ -1,6 +1,9 @@
 
 export const appliesTo = (item, playerId) => item.player_id === playerId || item.player_ids?.includes(playerId);
-export const reviewPriority = (item) => !item.player_id && !item.player_ids?.length ? 0 : ({low:1, medium:2, high:3}[item.confidence] ?? 2);
+// The AI's confidence label was measured to be unreliable ("high" right 60% of the time), so it is never shown as a
+// colour or a level. A draft only says "Check this" when there is a concrete reason: a warning, or a low label.
+export const needsCheck = (item) => item.confidence === 'low' || Boolean(item.warnings?.length) || Boolean(item.attribution_check);
+export const reviewPriority = (item) => !item.player_id && !item.player_ids?.length ? 0 : needsCheck(item) ? 1 : 2;
 export const escapeText = (value = '') => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 export function highlightSource(note, quote) {
   const start = quote ? note.indexOf(quote) : -1;

@@ -88,8 +88,8 @@ Full method and intervals: `docs/extraction-benchmark.md` and the team's statist
 | Code-only drafts (AI off) | 10 of 69 homework items. A safety net, not a replacement |
 
 **Limits:** the notes and answers were written by the team that built the app; the samples are small; it is one saved run.
-The AI's confidence labels turned out to be unreliable ("high" was right 60% of the time), so the review screen does not
-rely on them.
+The AI's confidence labels turned out to be unreliable ("high" was right 60% of the time), so the review screen doesn't
+show them; a draft says "Check this" only when there is a concrete reason.
 
 ## Tech stack
 
@@ -128,8 +128,8 @@ The full steps, tested on Windows from a fresh clone, with macOS and Linux comma
 | Suite | Command | Count |
 |---|---|---|
 | Django (API, access rules, isolation, Private mode, encryption) | `cd backend_django; pytest` | 115 |
-| Frontend units | `cd frontend; npm test` | 97 |
-| Browser (coach and player workflows, phone layout) | `cd frontend; npm run e2e` | 14 |
+| Frontend units | `cd frontend; npm test` | 98 |
+| Browser (coach and player workflows, phone layout, accessibility) | `cd frontend; npm run e2e` | 17 |
 | Shared helper modules | `python -m unittest discover -s tests` | 176 |
 
 All of them run in GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) with no secrets, together with

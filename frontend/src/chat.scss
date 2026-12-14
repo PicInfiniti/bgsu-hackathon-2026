@@ -6,7 +6,7 @@ $brown: #4f2c1d;
 .chat-side { display: flex; flex-direction: column; border-right: 1px solid #f0dccb; background: #fffaf6; min-height: 0; }
 .chat-side-head { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-bottom: 1px solid #f3e4d6;
   input { flex: 1 1 100%; font: inherit; border: 1px solid #e3cdbb; border-radius: 10px; padding: 9px 12px; margin: 0; } }
-.chat-new { flex: 1; border: 1px solid #e3cdbb; background: #fff; color: $brown; border-radius: 99px; padding: 7px 10px; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; &:hover { border-color: $orange; color: $orange; } }
+.chat-new { flex: 1; border: 1px solid #e3cdbb; background: #fff; color: $brown; border-radius: 99px; padding: 7px 10px; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; &:hover { border-color: $orange; color: #ca4000; } }
 .chat-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
 .chat-row { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; width: 100%; text-align: left; border: 0; border-bottom: 1px solid #f6ebe1; background: none; padding: 11px 12px; font: inherit; cursor: pointer; color: inherit;
   &:hover { background: #fff3ea; } &.active { background: #ffe9db; }
@@ -28,7 +28,7 @@ $brown: #4f2c1d;
   &.no-account { color: #6d5546; } }
 .chat-person-text { flex: 1; display: flex; flex-direction: column; line-height: 1.25; small { font-size: .74rem; } }
 .chat-avatar.pending { background: #f1e7df; color: #8a6a57; }
-.chat-invite { border: 1px solid $orange; background: #fff; color: $orange; border-radius: 99px; padding: 4px 12px; font: inherit; font-size: .76rem; font-weight: 700; cursor: pointer; &:hover { background: #fff3ea; } }
+.chat-invite { border: 1px solid $orange; background: #fff; color: #ca4000; border-radius: 99px; padding: 4px 12px; font: inherit; font-size: .76rem; font-weight: 700; cursor: pointer; &:hover { background: #fff3ea; } }
 .chat-invite-code { font-size: .72rem; font-weight: 700; color: $brown; background: #fff3ea; border-radius: 6px; padding: 3px 7px; font-family: ui-monospace, monospace; }
 .chat-picker-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; position: sticky; bottom: -10px; background: #fff; padding-bottom: 8px; small, span { font-size: .78rem; color: #8a6a57; } .chat-send:disabled { opacity: .45; cursor: default; } }
 .chat-person { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; font: inherit; text-align: left; padding: 4px; border-radius: 8px; cursor: pointer; &:hover { background: #fff3ea; } &:disabled { opacity: .5; cursor: not-allowed; } }

@@ -3,7 +3,7 @@ $orange: #fd5000;
 $orange-dark: #bd3b00;
 $brown: #4f2c1d;
 $ink: #34291f;
-$muted: #796f62;
+$muted: #6f665a;
 $line: #e3d8c9;
 $paper: #fcf8f1;
 $green: #2f8a4c;
@@ -42,7 +42,7 @@ $red: #c8321f;
   .side-actions { margin-bottom: 8px; .compact { margin: 0; } }
   .film-notes, .clip-list, .film-links { list-style: none; padding: 0; margin: 0; li { display: flex; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f1e9de; align-items: flex-start; > div { flex: 1; min-width: 0; } p { margin: 0 0 2px; font-size: .88rem; } small { display: block; color: $muted; font-size: .74rem; } } li.current { background: #fff6ec; } }
   .film-notes li.tone-improve { border-left: 3px solid #e09b12; padding-left: 6px; } .film-notes li.tone-praise { border-left: 3px solid $green; padding-left: 6px; }
-  .time-link { background: #e5eefa; color: $blue; border: 0; border-radius: 6px; padding: 3px 8px; font-weight: 800; font-size: .78rem; white-space: nowrap; font-variant-numeric: tabular-nums; &.drawing { background: #fff1e4; color: $orange-dark; } }
+  .time-link { background: #e5eefa; color: $blue; border: 0; border-radius: 6px; padding: 3px 8px; font-weight: 800; font-size: .78rem; white-space: nowrap; font-variant-numeric: tabular-nums; &.drawing { background: #fff1e4; color: #ca4000-dark; } }
   .note-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; input[type='date'] { margin: 0; width: auto; padding: 3px 6px; font-size: .75rem; } }
   .clip-marker { display: flex; gap: 6px; margin-bottom: 8px; .compact { margin: 0; } }
   .clip-form { label { font-size: .75rem; } input, select { margin: 3px 0 8px; padding: 6px 8px; font-size: .84rem; } select[multiple] { padding: 4px; } .form-row.four { grid-template-columns: repeat(4, 1fr); } .compact { margin: 0 0 10px; } }
@@ -71,7 +71,7 @@ $red: #c8321f;
   .score-pick { display: flex; flex-wrap: wrap; gap: 4px; border: 0; padding: 0; margin: 4px 0 8px; legend { font-size: .78rem; } label { display: flex; align-items: center; gap: 4px; border: 1px solid $line; border-radius: 8px; padding: 4px 8px; font-weight: 500; font-size: .76rem; &:has(input:checked) { background: #fff1e4; border-color: $orange; } } input { width: auto; } }
   .skill-form input, .skill-form select { margin: 3px 0 8px; padding: 6px 8px; font-size: .84rem; }
   .due-list { list-style: none; padding: 0; margin: 4px 0; li { padding: 4px 0; font-size: .84rem; } small { color: $muted; } }
-  .next-game { background: linear-gradient(135deg, #fff1e4, #fff); border: 1px solid #f0c9a8; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; display: grid; gap: 2px; .ng-kicker { font-size: .66rem; font-weight: 800; letter-spacing: .08em; color: $orange-dark; } strong { font-size: 1rem; } small { color: $muted; font-size: .76rem; } }
+  .next-game { background: linear-gradient(135deg, #fff1e4, #fff); border: 1px solid #f0c9a8; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; display: grid; gap: 2px; .ng-kicker { font-size: .66rem; font-weight: 800; letter-spacing: .08em; color: #ca4000-dark; } strong { font-size: 1rem; } small { color: $muted; font-size: .76rem; } }
   @media (max-width: 1100px) { .film-ws-grid, .cutup-layout, .player-film-grid { grid-template-columns: 1fr; } .cutup-filters { grid-template-columns: repeat(2, 1fr); } }
 }
 
@@ -97,7 +97,7 @@ body.wb-open { overflow: hidden; }
 // Film pack page (phone)
 .pack-page { background: #f8f2e9; min-height: 100vh; color: $ink; font-family: Inter, system-ui, sans-serif; }
 .pack-main { max-width: 720px; margin: 0 auto; padding: 18px 16px 40px; h1 { font-size: 1.6rem; margin: 4px 0; } h2 { font-size: 1.05rem; margin: 22px 0 8px; } header p { margin: 0; color: $muted; } section { background: white; border: 1px solid $line; border-radius: 12px; padding: 12px 14px; margin-top: 12px; h2 { margin-top: 0; } }
-  .pack-kicker { font-size: .7rem; font-weight: 800; letter-spacing: .1em; color: $orange-dark; }
+  .pack-kicker { font-size: .7rem; font-weight: 800; letter-spacing: .1em; color: #ca4000-dark; }
   .pack-clip { margin-bottom: 14px; h3 { font-size: .95rem; margin: 0; } video, iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; background: #000; margin-top: 6px; } }
   .muted { color: $muted; font-size: .8rem; margin: 2px 0; }
   .pack-notes { padding-left: 0; list-style: none; li { padding: 6px 0; border-bottom: 1px solid #f1e9de; } small { display: block; color: $muted; } }

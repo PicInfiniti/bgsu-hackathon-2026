@@ -20,6 +20,12 @@ Focus: make what exists reliable, tested and documented. No large new features.
   API reference, database, privacy and security, testing, roadmap, hackathon; this changelog, SECURITY.md and CONTRIBUTING.md.
 
 **Changed**
+- The review screen no longer shows the AI's confidence as green, amber or red. Measured on the saved run, "high" was right
+  only 60% of the time, so the colours suggested more certainty than there was. A draft now says **Check this** only when
+  there is a reason (a warning, a low label, or "Check who this is about").
+- Accessibility: text colours darkened to meet WCAG AA contrast; buttons and badges named by their visible text. An
+  axe-core scan of every page is part of the browser tests and finds no problems.
+- The sign-in page said "Never shared with AI"; it now says what is true: Private mode is on by default.
 - One name everywhere: Falcon Follow-up, a football coaching and player development workspace.
 - Ask Aivana skips records with a health or insurance topic, as the player app and the preparation brief already did.
 - The online demo encrypts its made-up data with a fresh key at every start.

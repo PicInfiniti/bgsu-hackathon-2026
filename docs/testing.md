@@ -11,8 +11,8 @@ your computer.
 | Suite | Where | Run (from the repository root) | Count on 2026-12-13 |
 |---|---|---|---|
 | Django | `backend_django/tests/` | `cd backend_django; ..\.venv\Scripts\python.exe -m pytest -q` | 115 passed |
-| Frontend units | `frontend/test/` | `cd frontend; npm test` | 97 passed |
-| Browser (Playwright) | `frontend/e2e/` | see below | 14 passed |
+| Frontend units | `frontend/test/` | `cd frontend; npm test` | 98 passed |
+| Browser (Playwright) | `frontend/e2e/` | see below | 17 passed |
 | Shared helpers | `tests/` | `python -m unittest discover -s tests -p "test_*.py"` (needs `backend/requirements-dev.txt`) | 176 passed |
 | Build | `frontend/` | `npm run build` | OK |
 
@@ -51,7 +51,8 @@ npm run e2e
 
 They cover: writing a meeting note and approving the drafts, the homework board, the roster, the schedule and the player
 calendar, chat between coach and player, sharing film and boards, the notebook, Ask Aivana, settings, invite codes, a
-player being refused every coach area, and the phone layout of every coach and player page at 390 px.
+player being refused every coach area, the phone layout of every coach and player page at 390 px, and an axe-core
+accessibility scan (WCAG 2.1 A and AA) of the sign-in page and every coach and player page.
 
 ## Extraction benchmark
 
@@ -79,4 +80,4 @@ the branch is pushed.
 
 - A live Aivana call on the Django version (live runs were made on the original build on 2026-11-21).
 - Voice dictation (browser speech recognition) and calls between two computers.
-- Screen-reader testing.
+- Screen-reader testing (the axe-core scan checks the markup, not the experience).

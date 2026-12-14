@@ -45,7 +45,7 @@ Nothing is marked as verified without one.
 | Homework board: filter, sort, mark done or reopen | Implemented, tested, browser-tested | dj: `test_approval_completion_and_duplicates`; js: `action-board.test.js`; e2e: `homework board › marks homework done` |
 | The player sees their own homework; sensitive records are hidden from them | Implemented, tested, browser-tested | dj: `test_security_suite.py::test_homework_is_only_the_players_own_and_never_sensitive`; e2e: `coach-meeting.spec.js` (Jordan sees his homework, not Taylor's) |
 | Prepared sample meetings, working with no AI | Demo-only, tested | js: `demo-extraction.test.js` |
-| Confidence labels on drafts | Implemented | The measured calibration is poor ("high" right 60%, "low" 83%: see `STATS-REPORT.md`). Planned: replace the colours with "check this" hints |
+| "Check this" hints on drafts instead of confidence colours | Implemented, tested | js: `review-state.test.js` (confidence is never shown as a level). The AI's labels were measured to be unreliable ("high" right 60%, "low" 83%), so a draft only says "Check this" when there is a reason: a warning, a low label, or "Check who this is about" |
 
 ## Notebook
 
@@ -122,6 +122,7 @@ Nothing is marked as verified without one.
 
 | Feature | Status | Evidence |
 |---|---|---|
+| Accessibility: no WCAG 2.1 A/AA problems found by axe-core on the sign-in page, every coach view and every player page | Implemented, browser-tested | e2e: `accessibility.spec.js` (fails on serious or critical; on 2026-12-14 none of any level). Not tested with a screen reader |
 | Phone layout: no page scrolls sideways at 390 px | Implemented, browser-tested | e2e: `phone-layout.spec.js` (every coach and player page). Checked by hand 2026-12-13 at 360, 390 and 768 px |
 | Online demo (`DEMO_MODE=1`): made-up data reset nightly, no uploads, no deleting, no sign-ups, Private mode forced on, calls off | Implemented, tested | dj: `test_demo.py`. Checked by hand 2026-12-13 on a local demo-mode server |
 

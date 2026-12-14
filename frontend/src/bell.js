@@ -20,7 +20,7 @@ export function createBell(button, ctx) {
     try { data = await api('/notifications', undefined, 'GET'); } catch { return; }
     const badge = button.querySelector('.bell-count');
     badge.hidden = !data.unread; badge.textContent = data.unread > 9 ? '9+' : String(data.unread);
-    button.setAttribute('aria-label', `Notifications${data.unread ? `, ${data.unread} new` : ''}`);
+    button.setAttribute('aria-label', data.unread ? `${badge.textContent} new notifications` : 'Notifications');   // the visible count is part of the name
     if (!pop.hidden) render();
   }
   function render() {

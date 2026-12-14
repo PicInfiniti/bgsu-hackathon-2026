@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appliesTo, reviewIssues, reviewPriority, highlightSource } from '../src/review-state.js';
+import { appliesTo, reviewIssues, reviewPriority, highlightSource, needsCheck } from '../src/review-state.js';
 
 const meeting={attendees:['p01','p02'],date:'2026-11-20',note:'Avery: Review clips tomorrow.'};
 const item={player_id:'p01',kind:'action',text:'Review clips.',quote:meeting.note,topic:'Football Skills',skill:'Decision-Making',confidence:'high'};
@@ -26,4 +26,12 @@ test('team feedback applies to each listed player, without inventing a single-pl
 test('highlighting escapes the original source and marks only an exact supporting quote',()=>{
   assert.equal(highlightSource('<img src=x> Review clips.','Review clips.'),'&lt;img src=x&gt; <mark>Review clips.</mark>');
   assert.equal(highlightSource('Original note','Not here'),'Original note');
+});
+
+test('confidence is never shown as a level: only a reason to check', () => {
+  assert.equal(needsCheck({...item, confidence:'high'}), false);
+  assert.equal(needsCheck({...item, confidence:'medium'}), false);
+  assert.equal(needsCheck({...item, confidence:'low'}), true);
+  assert.equal(needsCheck({...item, confidence:'high', warnings:['Deadline phrase is not in the source quote; review it.']}), true);
+  assert.equal(reviewPriority({...item, confidence:'high'}), reviewPriority({...item, confidence:'medium'}));
 });

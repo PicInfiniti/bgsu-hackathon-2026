@@ -6,7 +6,7 @@ export function actionRows(filtered, available, players, {today, busy = false, s
   const late = i => !i.completed && i.due_date && i.due_date < today;
   const badge = i => `<span class="badge ${i.completed ? 'completed' : late(i) ? 'overdue' : 'action'}">${i.completed ? 'Done' : late(i) ? 'Late' : 'Open'}</span>`;
   const playerLink = id => `<button type="button" class="action-player-link" data-player="${esc(id)}">${esc(roster.get(id)?.name || 'Unknown player')}<small>#${esc(roster.get(id)?.number ?? '')} · ${esc(roster.get(id)?.position || '')}</small></button>`;
-  const complete = i => `<button type="button" class="secondary compact" data-meeting="${esc(i.meeting.id)}" data-item="${esc(i.id)}" aria-label="${i.completed ? 'Reopen' : 'Complete'} action for ${esc(roster.get(i.player_id)?.name || 'player')}: ${esc(i.text)}" ${busy ? 'disabled' : ''}>${i.completed ? 'Reopen' : 'Mark done'}</button>`;
+  const complete = i => `<button type="button" class="secondary compact" data-meeting="${esc(i.meeting.id)}" data-item="${esc(i.id)}" aria-label="${i.completed ? 'Reopen' : 'Mark done'}: ${esc(i.text)} (${esc(roster.get(i.player_id)?.name || 'player')})" ${busy ? 'disabled' : ''}>${i.completed ? 'Reopen' : 'Mark done'}</button>`;
   const groups = groupRecords(filtered, available);
   const rows = groups.map(group => {
     const i = group.item, m = i.meeting;
