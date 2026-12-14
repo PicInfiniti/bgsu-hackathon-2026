@@ -30,3 +30,7 @@ data/film/
 
 # Django version: note photos and pen drawings
 backend_django/falcon_files/
+
+# Browser test output
+frontend/test-results/
+frontend/playwright-report/
