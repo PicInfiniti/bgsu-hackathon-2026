@@ -18,6 +18,6 @@ test('calendar groups events by day in order, and the player menu has no coach t
   const days = groupByDay([{ start_at: '2026-11-26T15:00', title: 'B' }, { start_at: '2026-11-25T09:00', title: 'A' }, { start_at: '2026-11-26T08:00', title: 'C' }]);
   assert.deepEqual(days.map(([d, list]) => [d, list.map(e => e.title)]), [['2026-11-25', ['A']], ['2026-11-26', ['C', 'B']]]);
   const pages = PLAYER_PAGES.map(([id]) => id);
-  assert.deepEqual(pages, ['home', 'homework', 'calendar', 'notes', 'film', 'strategy', 'chat', 'health', 'settings']);
+  assert.deepEqual(pages, ['home', 'homework', 'calendar', 'notes', 'film', 'strategy', 'chat', 'settings']);
   for (const coachOnly of ['players', 'assistant', 'team', 'meetings']) assert.ok(!pages.includes(coachOnly));
 });

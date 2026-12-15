@@ -56,7 +56,7 @@ Nothing is marked as verified without one.
 | Pen strokes and photo attachments saved with the note | Implemented, tested | dj: `test_pen_strokes_and_photo_attachments_are_stored` |
 | Reading handwriting or photos into text | Implemented (needs Aivana), tested (validation and Private mode only) | dj: `test_photo_to_text_validates_images_and_never_calls_ai_in_demo_or_private_mode`. Not verified with a live call on the Django version |
 | Voice dictation (browser speech recognition); clean-up of spoken jersey numbers | Implemented, tested (clean-up only) | dj: `test_clean_transcript_turns_spoken_numbers_into_jerseys_in_code`, `test_voice_cleanup_with_private_mode_on_uses_code_only_and_never_calls_aivana`. Dictation depends on the browser and wasn't automated |
-| Speaker labels, and splitting two voices from two microphones | Implemented, tested | js: `speaker-tags.test.js`, `voice-separation.test.js`; dj: `test_ica.py`. Real speaker recognition (diarization): not built |
+| Speaker labels (tapped by hand); splitting voices from a 2+ microphone WAV (Experimental: audio tracks only, no text) | Implemented, tested | js: `speaker-tags.test.js`, `voice-separation.test.js`; dj: `test_ica.py`. Real speaker recognition (diarization): not built |
 | Recap of a note | Implemented, tested | dj: `test_ai.py::test_recap_ask_answers_and_the_streamed_brief_on_django` |
 
 ## Players
@@ -94,7 +94,7 @@ Nothing is marked as verified without one.
 |---|---|---|
 | 1-on-1 and group chat, live over WebSocket; members only | Implemented, tested, browser-tested | dj: `test_chat.py::test_only_members_list_read_send_or_listen_coach_included`; e2e: `chat › messages a player, who sees it` |
 | Groups: rename, add, leave; delete, block, report | Implemented, tested | dj: `test_groups_rename_add_leave_and_new_members_do_not_see_old_history`, `test_delete_block_and_report` |
-| Voice and video calls (WebRTC, peer to peer) | Implemented, tested (signalling only) | dj: `test_calls_ring_decline_accept_signal_hang_up_and_members_only`. Calls across the internet need a TURN relay (planned); off in the online demo |
+| Voice and video calls (WebRTC, peer to peer), marked experimental | Implemented, tested (signalling only; a real call between two devices not yet tried) | dj: `test_calls_ring_decline_accept_signal_hang_up_and_members_only`. Calls across the internet need a TURN relay (planned); off in the online demo |
 
 ## Ask Aivana and AI controls
 
@@ -116,7 +116,7 @@ Nothing is marked as verified without one.
 | Feature | Status | Evidence |
 |---|---|---|
 | Home, homework, calendar, private notes, shared film and boards, chat, settings | Implemented, tested, browser-tested | dj: `test_routing.py::test_players_are_kept_to_their_own_pages`; js: `player-app.test.js`; e2e: `player-access › writes a private note`, `phone-layout › player pages` |
-| Health page | Planned (shown as "soon") | — |
+| Health page | Planned (not in the menu) | — |
 
 ## Layout and the online demo
 
@@ -129,12 +129,14 @@ Nothing is marked as verified without one.
 ## Planned (not built)
 
 These are in `docs/roadmap.md`, in priority order:
-1. A needs-a-follow-up dashboard
-2. Stop homework from also appearing as feedback (the main cause of the confidence miscalibration)
-3. Fixed categories plus free tags
-4. Faster review
-5. Team-level Ask Aivana
-6. Calls through a TURN relay
-7. Multi-team installs
-8. Calendar sync
-9. The player Health page
+1. Speaker grouping from one microphone (diarization), with names set by the coach: evaluation first
+2. A needs-a-follow-up dashboard
+3. Stop homework from also appearing as feedback (the main cause of the confidence miscalibration)
+4. Fixed categories plus free tags
+5. Faster review
+6. Team-level Ask Aivana
+7. Calls through a TURN relay
+8. Multi-team installs
+9. Calendar sync
+10. The player Health page (taken out of the menu)
+11. Text from the two-microphone voice split

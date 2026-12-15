@@ -15,8 +15,10 @@ import './tour.scss';
 const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const PLAYER_PAGES = [
   ['home', 'Home'], ['homework', 'My homework'], ['calendar', 'Calendar'], ['notes', 'My notes'],
-  ['film', 'Film'], ['strategy', 'Strategy'], ['chat', 'Chat'], ['health', 'Health'], ['settings', 'Settings'],
+  ['film', 'Film'], ['strategy', 'Strategy'], ['chat', 'Chat'], ['settings', 'Settings'],
 ];
+// Health (workouts, check-offs) is planned: see docs/roadmap.md. It is left out of the menu until it exists.
+export const PLANNED_PAGES = [['health', 'Health']];
 const SOON = {
   health: ['Health is coming soon', 'Your workouts from the coach, check-offs and an estimated calories count. Your health data belongs to you: the coach only sees what you choose to share.'],
 };
@@ -152,7 +154,7 @@ export function startPlayerApp(root, user) {
     page = next;
     $('[data-chat]').hidden = page !== 'chat'; $('[data-content]').hidden = page === 'chat';
     if (page === 'chat') chat.show(); else chat.hide();
-    const label = PLAYER_PAGES.find(([id]) => id === page)[1];
+    const label = (PLAYER_PAGES.find(([id]) => id === page) || PLANNED_PAGES.find(([id]) => id === page) || [page, page])[1];
     root.querySelectorAll('[data-page]').forEach(b => b.closest('nav') && b.setAttribute('aria-current', String(b.dataset.page === page)));
     $('[data-title]').textContent = label; document.title = `${label} | Falcon Follow-up`;
     if (page === 'chat') return;

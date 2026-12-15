@@ -36,6 +36,10 @@ Focus: make what exists reliable, tested and documented. No large new features.
 - Quick page switches in the player app could show the wrong page.
 - Unused code left from the FastAPI-to-Django move was removed.
 - The coach home no longer shows an old red "Configure backend/.env" notice. Whether AI is available is shown in the header.
+- The Voice tab now says plainly that Chrome sends dictation audio to Google and Edge to Microsoft, and that typing
+  keeps everything local. Private mode does not cover browser dictation; docs/privacy-and-security.md says so.
+- The player menu no longer shows "Health — soon"; the page is on the roadmap.
+- Calls and the two-microphone voice split are marked experimental, and the split says it gives audio tracks, not text.
 
 **Docs**
 - Screenshots of the demo (desktop and phone, made-up data) in `docs/screenshots/`, with the script that makes them.

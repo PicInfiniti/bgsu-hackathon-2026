@@ -39,6 +39,8 @@ This is enforced **on the server**, not by hiding buttons:
 - Name codes cover roster names, nicknames and jersey numbers. Other identifying details written in a note (a hometown,
   a family member's name) are sent as written.
 - Aivana's own retention of requests is governed by Aivana's terms, not by this app.
+- **Voice dictation is not covered by Private mode.** It uses the browser's own speech recognition: Chrome sends the
+  audio to Google and Edge to Microsoft to turn it into text. The Voice tab says so. Typing keeps everything local.
 
 ## Accounts
 

@@ -11,8 +11,8 @@ export function trackSummary(tracks) {
 
 export function mountVoiceSeparation(el, { api, notify, players, onAdd }) {
   let tracks = [];
-  el.innerHTML = `<details class="ica-box"><summary>Separate voices from a recording with 2+ microphones (ICA)</summary>
-    <p class="muted">ICA needs at least as many microphones as people talking. It separates the voices but cannot tell who they are: you listen and choose. The recording is processed on this computer and never sent to Aivana.</p>
+  el.innerHTML = `<details class="ica-box"><summary>Experimental: separate voices from a recording with 2+ microphones (ICA)</summary>
+    <p class="muted">ICA needs at least as many microphones as people talking. It gives one audio track per voice; it does not write text and cannot tell who is speaking: you listen and choose. The recording is processed on this computer and never sent to Aivana.</p>
     <div class="form-row"><label>WAV recording<input type="file" accept=".wav,audio/wav" data-ica-file></label>
       <label>People talking<select data-ica-speakers>${[2, 3, 4, 5, 6].map(n => `<option>${n}</option>`).join('')}</select></label></div>
     <button type="button" class="secondary compact" data-ica-run>Separate voices</button>
