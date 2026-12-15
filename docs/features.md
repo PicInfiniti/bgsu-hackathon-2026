@@ -56,7 +56,8 @@ Nothing is marked as verified without one.
 | Pen strokes and photo attachments saved with the note | Implemented, tested | dj: `test_pen_strokes_and_photo_attachments_are_stored` |
 | Reading handwriting or photos into text | Implemented (needs Aivana), tested (validation and Private mode only) | dj: `test_photo_to_text_validates_images_and_never_calls_ai_in_demo_or_private_mode`. Not verified with a live call on the Django version |
 | Voice dictation (browser speech recognition); clean-up of spoken jersey numbers | Implemented, tested (clean-up only) | dj: `test_clean_transcript_turns_spoken_numbers_into_jerseys_in_code`, `test_voice_cleanup_with_private_mode_on_uses_code_only_and_never_calls_aivana`. Dictation depends on the browser and wasn't automated |
-| Speaker labels (tapped by hand); splitting voices from a 2+ microphone WAV (Experimental: audio tracks only, no text) | Implemented, tested | js: `speaker-tags.test.js`, `voice-separation.test.js`; dj: `test_ica.py`. Real speaker recognition (diarization): not built |
+| Speaker labels (tapped by hand); splitting voices from a 2+ microphone WAV (Experimental: audio tracks only, no text) | Implemented, tested | js: `speaker-tags.test.js`, `voice-separation.test.js`; dj: `test_ica.py` |
+| Speaker grouping from one microphone (Experimental, opt-in, needs `scripts/get_speaker_models.py`): the page records locally, groups voices on the device, the coach names each group; no audio or voice data is uploaded or kept | Implemented; tested on synthetic voices only, not yet on real people | js: `speaker-groups.test.js`; py: `test_speaker_tags.py`; e2e: `speaker-grouping.spec.js` (with `SPEAKER_WAV`) |
 | Recap of a note | Implemented, tested | dj: `test_ai.py::test_recap_ask_answers_and_the_streamed_brief_on_django` |
 
 ## Players
@@ -129,7 +130,7 @@ Nothing is marked as verified without one.
 ## Planned (not built)
 
 These are in `docs/roadmap.md`, in priority order:
-1. Speaker grouping from one microphone (diarization), with names set by the coach: prototype evaluated on synthetic voices (see diarization-evaluation.md), not built into the app yet
+1. Speaker grouping from one microphone: test with consenting volunteers (docs/volunteer-voice-test.md); decide the CAM++ model licence before any public deployment
 2. A needs-a-follow-up dashboard
 3. Stop homework from also appearing as feedback (the main cause of the confidence miscalibration)
 4. Fixed categories plus free tags

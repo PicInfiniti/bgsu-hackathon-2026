@@ -1,5 +1,6 @@
-// Voice notes use the browser's Web Speech API. Audio never leaves the browser;
-// only the recognised text is sent to the backend for clean-up.
+// Voice notes use the browser's Web Speech API. The browser turns speech into text with its own service (Chrome
+// sends the audio to Google, Edge to Microsoft); only the recognised text reaches this app. Optional speaker grouping
+// records separately and stays on this device (voice-recorder.js, speaker-groups.js).
 export const VOICE_TOOLTIP = 'Voice works in Chrome and Edge.';
 
 export function speechRecognitionClass(win = globalThis) {

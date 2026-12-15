@@ -34,3 +34,7 @@ backend_django/falcon_files/
 # Browser test output
 frontend/test-results/
 frontend/playwright-report/
+
+# Speaker-grouping runtime and models (scripts/get_speaker_models.py); downloaded, never committed
+frontend/public/speaker-models/
+frontend/public/speaker-models.tmp/

@@ -36,6 +36,14 @@ class SegmentStoreTests(unittest.TestCase):
                         [{'speaker_label': 'Coach', 'text': ''}], 'not a list'):
                 with self.assertRaises(ValueError):
                     nb.update_note(note['id'], {'segments': bad})  # labels can only come from the coach
+            grouped = nb.update_note(note['id'], {'segments': [
+                {'speaker_label': 'Speaker 2', 'player_id': TAYLOR['id'], 'start_ms': 1000, 'end_ms': 2500, 'text': 'x', 'source': 'device_group', 'group': 1},
+                {'speaker_label': TAYLOR['name'], 'player_id': TAYLOR['id'], 'start_ms': 3000, 'end_ms': 4000, 'text': 'y', 'source': 'coach_named_group'}]})['segments']
+            self.assertEqual([(g['speaker_label'], g['player_id'], g.get('end_ms'), g['source']) for g in grouped],
+                             [('Speaker 2', None, 2500, 'device_group'), (TAYLOR['name'], TAYLOR['id'], 4000, 'coach_named_group')])
+            self.assertTrue(all('group' not in g for g in grouped))  # an unnamed group is never a player; nothing about the voice is kept
+            with self.assertRaises(ValueError):
+                nb.update_note(note['id'], {'segments': [{'speaker_label': 'Coach', 'start_ms': 5000, 'end_ms': 4000, 'text': 'x'}]})
             plain = nb.create_note({'notebook': 'personal', 'body': 'No tagging.'})
             self.assertEqual(plain['segments'], [])  # without tapping, nothing changes
 

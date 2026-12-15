@@ -66,8 +66,13 @@ def parse_start(value):
     return parsed.replace(second=0, microsecond=0, tzinfo=None).isoformat(timespec='minutes')
 
 
+SEGMENT_SOURCES = ('coach_tag', 'device_group', 'coach_named_group')
+
+
 def validate_segments(raw):
-    """Voice lines labelled by the coach ("Who's talking?"). Never produced by speech detection."""
+    """Voice lines with a speaker label. The label is tapped by the coach ("coach_tag"), or comes from voice grouping
+    done on the coach's own device: "Speaker N" until the coach names it ("device_group"), then the coach's choice
+    ("coach_named_group"). No voice data is stored: only the label, times and text."""
     if raw is None:
         return []
     if not isinstance(raw, list) or len(raw) > 500:
@@ -85,10 +90,19 @@ def validate_segments(raw):
         start = seg.get('start_ms', 0)
         if not isinstance(start, int) or isinstance(start, bool) or not 0 <= start <= 6 * 3600 * 1000:
             raise ValueError('Line times must be milliseconds from the start of the recording.')
-        if seg.get('source', 'coach_tag') != 'coach_tag':
-            raise ValueError('Speaker labels can only come from the coach.')
-        out.append({'speaker_label': label, 'player_id': player_id, 'start_ms': start,
-                    'text': clean_text(seg.get('text'), 'Line', 2000, required=True), 'source': 'coach_tag'})
+        source = seg.get('source', 'coach_tag')
+        if source not in SEGMENT_SOURCES:
+            raise ValueError('Speaker labels come from the coach or from grouping on the coach\'s device.')
+        if source == 'device_group':
+            player_id = None  # an unnamed group is never linked to a player
+        line = {'speaker_label': label, 'player_id': player_id, 'start_ms': start,
+                'text': clean_text(seg.get('text'), 'Line', 2000, required=True), 'source': source}
+        end = seg.get('end_ms')
+        if end is not None:
+            if not isinstance(end, int) or isinstance(end, bool) or not start <= end <= 6 * 3600 * 1000:
+                raise ValueError('Line times must be milliseconds from the start of the recording.')
+            line['end_ms'] = end
+        out.append(line)
     return out
 
 

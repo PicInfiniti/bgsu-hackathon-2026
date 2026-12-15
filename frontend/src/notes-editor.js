@@ -5,7 +5,8 @@ import { voiceButtonState, startDictation, formatTimer } from './voice.js';
 import { switchHtml, shortcutMode, readMode, rememberMode, NO_VOICE } from './input-switch.js';
 import { HistoryStack, changedWords } from './history-stack.js';
 import { mountVoiceSeparation } from './voice-separation.js';
-import { speaker, addLine, relabel, splitLine, labelledText, mmss as lineTime, UNKNOWN } from './speaker-tags.js';
+import { speaker, addLine, relabel, splitLine, labelledText, mmss as lineTime, UNKNOWN, addTimedLine, applyGroups, nameGroup, groupSummary, groupLabel, SOURCE_TEXT, GROUPED, NAMED_GROUP } from './speaker-tags.js';
+import { alignLines } from './speaker-groups.js';
 
 export const NOTEBOOK_LABELS = { personal: 'My notes', player_meetings: 'Player meetings', team_strategy: 'Game plan' };
 export const NOTEBOOK_HINTS = { personal: 'Private', player_meetings: '1-on-1s and position rooms', team_strategy: 'Game plan and installs' };
@@ -51,6 +52,7 @@ export function createNoteEditor(root, ctx) {
   let transcribed = null; // {text, uncertain_words, warnings, images}
   let cleanup = null; // {original, text, changes, accepted:Set}
   let stopVoice = null, voiceStarted = 0, voiceTimer = null, voiceText = '';
+  let recorder = null, pieceStart = null, grouping = false, speakerWorker = null; // speaker grouping on this device
   let typingTimer = null, historyTimer = null;
   const history = new HistoryStack('');
   let replay = { kind: 'versions', items: [], index: -1, playing: null, speed: 1 };
@@ -79,7 +81,9 @@ export function createNoteEditor(root, ctx) {
       <div data-pane="type"><label class="sr-only" for="ne-body">Note</label><textarea id="ne-body" class="lined-page" rows="12" maxlength="20000" placeholder="What happened? Who needs homework? Write it like you would on paper…"></textarea></div>
       <div data-pane="pen" hidden><canvas class="pen-canvas" aria-label="Handwriting area. Draw with a finger, mouse or pen."></canvas><div class="pane-actions"><span class="muted">Write with a finger, mouse, Apple Pencil or Surface pen.</span><button type="button" class="secondary compact" data-convert>Convert to text</button></div></div>
       <div data-pane="photo" hidden><label class="photo-drop"><input id="ne-photos" type="file" accept="image/png,image/jpeg" capture="environment" multiple><span>📷 Add photo</span><small>Paper notes, Playboard or a film screenshot · up to ${MAX_PHOTOS} · PNG or JPEG</small></label><div class="photo-strip" id="ne-photo-strip"></div><div class="pane-actions"><span class="muted" id="ne-photo-count"></span><button type="button" class="secondary compact" data-read-photos disabled>Read photos</button></div></div>
-      <div data-pane="voice" hidden><div class="voice-box"><button type="button" class="mic-button" data-mic aria-pressed="false"><span class="mic-dot"></span><span data-mic-label>Start talking</span></button><span class="recording" hidden><i></i> Recording <b data-voice-timer>0:00</b></span><div class="who-talking" data-who><span>Who's talking? <small>(optional: tap a name each time the speaker changes; labels are set by you, not detected)</small></span><div class="who-buttons" data-who-buttons></div><select data-who-add aria-label="Add a player"><option value="">+ Player…</option>${(ctx.players || []).map(p => `<option value="${p.id}">#${p.number} ${esc(p.name)}</option>`).join('')}</select></div><p class="voice-live" data-voice-live aria-live="polite">Press the mic and talk. Your words show up here. Your browser turns speech into text. Chrome sends the audio to Google and Edge to Microsoft for this; Aivana never receives audio. For full privacy, type instead.</p><div data-ica-root></div></div></div>
+      <div data-pane="voice" hidden><div class="voice-box"><button type="button" class="mic-button" data-mic aria-pressed="false"><span class="mic-dot"></span><span data-mic-label>Start talking</span></button><span class="recording" hidden><i></i> Recording <b data-voice-timer>0:00</b></span><div class="who-talking" data-who><span>Who's talking? <small>(optional: tap a name each time the speaker changes; labels are set by you, not detected)</small></span><div class="who-buttons" data-who-buttons></div><select data-who-add aria-label="Add a player"><option value="">+ Player…</option>${(ctx.players || []).map(p => `<option value="${p.id}">#${p.number} ${esc(p.name)}</option>`).join('')}</select></div><div class="group-opt" data-group-opt hidden><label class="check-line"><input type="checkbox" data-group-on> Group speakers automatically (on this device)</label>
+        <label class="check-line" data-group-consent-row hidden><input type="checkbox" data-group-consent> Everyone being recorded has agreed to it</label>
+        <small class="muted">Your browser also records the meeting in this page, only to tell voices apart. The recording and the voice comparison never leave this device and are thrown away afterwards; nothing about anyone's voice is saved. You then name each group ("Speaker 1", "Speaker 2"…). In tests with synthetic voices about 5% of speech went to the wrong group, so check the lines.</small></div><p class="voice-live" data-voice-live aria-live="polite">Press the mic and talk. Your words show up here. Your browser turns speech into text. Chrome sends the audio to Google and Edge to Microsoft for this; Aivana never receives audio. For full privacy, type instead.</p><div data-ica-root></div></div></div>
       <div class="check-panel" data-check hidden></div>
     </div>
     <div class="note-diagrams" data-note-diagrams hidden></div>
@@ -270,8 +274,13 @@ export function createNoteEditor(root, ctx) {
   function renderLines() {
     const check = $('[data-check]'); check.hidden = false;
     const who = new Set(lines.map(l => l.speaker_label).filter(l => l !== UNKNOWN));
-    check.innerHTML = `<div class="check-head"><h3>Speaker-labelled transcript</h3><span class="muted">${lines.length} lines · ${who.size} speaker${who.size === 1 ? '' : 's'} tagged by you. These names were chosen by the coach during recording; nothing here was detected automatically.</span></div>
-      <ol class="speaker-lines">${lines.map((l, i) => `<li><span class="line-time">${lineTime(l.start_ms)}</span><select data-line-who="${i}" aria-label="Speaker of line ${i + 1}">${[...whoList, speaker(UNKNOWN)].map((w, n) => `<option value="${n}" ${w.label === l.speaker_label ? 'selected' : ''}>${esc(w.label)}</option>`).join('')}</select><span class="line-text" data-line-text="${i}" title="Click a word, then Split, to break the line there">${esc(l.text)}</span><button type="button" class="text-button" data-line-split="${i}" title="Split this line where you last clicked">Split</button><small class="tag-src">tagged by coach</small></li>`).join('')}</ol>
+    const groups = groupSummary(lines), anyGrouped = lines.some(l => l.source === GROUPED || l.source === NAMED_GROUP);
+    const head = anyGrouped
+      ? `${lines.length} lines · ${groups.length} voice group${groups.length === 1 ? '' : 's'} found on this device. Name each group below, then check the lines: grouping can be wrong, especially when people talk over each other or in a noisy room.`
+      : `${lines.length} lines · ${who.size} speaker${who.size === 1 ? '' : 's'} tagged by you. These names were chosen by the coach during recording; nothing here was detected automatically.`;
+    const naming = groups.length ? `<div class="group-names" data-group-names><h4>Who is each voice?</h4>${groups.map(g => `<label class="group-name"><span><b>${esc(groupLabel(g.group))}</b> · ${g.lines} line${g.lines === 1 ? '' : 's'} · <q>${esc(g.sample)}</q></span><select data-name-group="${g.group}" aria-label="Name for ${esc(groupLabel(g.group))}"><option value="">${esc(groupLabel(g.group))} (not named)</option>${whoList.map((w, n) => `<option value="${n}" ${g.name === w.label ? 'selected' : ''}>${esc(w.label)}</option>`).join('')}</select></label>`).join('')}<small class="muted">Add players with "+ Player…" above to name them here.</small></div>` : '';
+    check.innerHTML = `<div class="check-head"><h3>Speaker-labelled transcript</h3><span class="muted">${head}</span></div>${naming}
+      <ol class="speaker-lines">${lines.map((l, i) => `<li><span class="line-time">${lineTime(l.start_ms)}</span><select data-line-who="${i}" aria-label="Speaker of line ${i + 1}">${l.source === GROUPED && l.group !== null && l.group !== undefined ? `<option value="" selected>${esc(l.speaker_label)}</option>` : ''}${[...whoList, speaker(UNKNOWN)].map((w, n) => `<option value="${n}" ${l.source !== GROUPED && w.label === l.speaker_label ? 'selected' : ''}>${esc(w.label)}</option>`).join('')}</select><span class="line-text" data-line-text="${i}" title="Click a word, then Split, to break the line there">${esc(l.text)}</span><button type="button" class="text-button" data-line-split="${i}" title="Split this line where you last clicked">Split</button><small class="tag-src">${SOURCE_TEXT[l.source] || 'tagged by coach'}</small></li>`).join('')}</ol>
       <div class="pane-actions"><button type="button" class="text-button" data-lines-cancel>Discard</button><button type="button" class="secondary compact" data-lines-use>Use this transcript</button></div>`;
   }
   let splitAt = null;
@@ -288,9 +297,63 @@ export function createNoteEditor(root, ctx) {
     }
   });
   $('[data-check]').addEventListener('change', e => {
-    const s = e.target.closest('[data-line-who]'); if (!s) return;
-    const all = [...whoList, speaker(UNKNOWN)]; lines = relabel(lines, Number(s.dataset.lineWho), all[Number(s.value)]); renderLines();
+    const g = e.target.closest('[data-name-group]');
+    if (g) { lines = nameGroup(lines, Number(g.dataset.nameGroup), g.value === '' ? null : whoList[Number(g.value)]); renderLines(); return; }
+    const s = e.target.closest('[data-line-who]'); if (!s || s.value === '') return;
+    const all = [...whoList, speaker(UNKNOWN)], i = Number(s.dataset.lineWho);
+    lines = relabel(lines, i, all[Number(s.value)]).map((l, n) => n === i ? { ...l, source: 'coach_tag' } : l); renderLines();
   });
+
+  // ---------- Speaker grouping on this device (optional; see speaker-groups.js) ----------
+  const groupBox = $('[data-group-opt]');
+  groupBox.hidden = !(voice.supported && window.AudioWorkletNode && window.Worker && navigator.mediaDevices?.getUserMedia);
+  $('[data-group-on]').checked = storage?.getItem?.('falcon.groupSpeakers') === '1' && !groupBox.hidden;
+  $('[data-group-consent-row]').hidden = !$('[data-group-on]').checked;
+  $('[data-group-on]').addEventListener('change', e => {
+    storage?.setItem?.('falcon.groupSpeakers', e.target.checked ? '1' : '0');
+    $('[data-group-consent-row]').hidden = !e.target.checked; $('[data-group-consent]').checked = false;
+  });
+  function groupingWanted() {
+    if (groupBox.hidden || !$('[data-group-on]').checked) return false;
+    if (!$('[data-group-consent]').checked) { notify('Speaker grouping is off for this recording: tick "Everyone being recorded has agreed to it" first.', true); return false; }
+    $('[data-group-consent]').checked = false;   // asked again for every recording
+    return true;
+  }
+  async function finishGrouping() {
+    const rec = recorder; recorder = null; grouping = false;
+    const check = $('[data-check]'); check.hidden = false;
+    const fallback = (text) => {
+      lines = lines.map(l => (l.source === GROUPED ? { ...l, group: null } : l));
+      if (lines.length) renderLines(); else if (voiceText.trim()) { cleanTranscript(voiceText.trim()); return; } else check.hidden = true;
+      if (text) notify(text, true);
+    };
+    if (!rec) { fallback(); return; }
+    let audio;
+    try { ({ audio } = await rec.stop()); } catch { fallback('The recording could not be read, so speakers were not grouped. Tag them by hand below.'); return; }
+    if (!lines.length) { fallback(voiceText.trim() ? '' : 'No speech was heard.'); return; }
+    if (audio.length < 16000 * 3) { fallback('Too short to tell voices apart (under 3 seconds). Tag speakers by hand below.'); return; }
+    check.innerHTML = '<div class="group-progress" role="status" aria-live="polite"><p data-group-step>Grouping voices on this device…</p><progress data-group-bar max="1" value="0"></progress><button type="button" class="text-button" data-group-cancel>Skip grouping</button></div>';
+    speakerWorker ||= new Worker(new URL('./speaker-worker.js', import.meta.url), { type: 'module' });
+    const result = await new Promise(resolve => {
+      const done = (value) => { speakerWorker.onmessage = null; check.querySelector('[data-group-cancel]')?.removeEventListener('click', skip); resolve(value); };
+      const skip = () => { speakerWorker.terminate(); speakerWorker = null; done({ type: 'skipped' }); };
+      check.querySelector('[data-group-cancel]').addEventListener('click', skip);
+      speakerWorker.onerror = () => done({ type: 'error' });
+      speakerWorker.onmessage = (e) => {
+        const m = e.data;
+        if (m.type === 'progress') { const s = check.querySelector('[data-group-step]'), b = check.querySelector('[data-group-bar]'); if (s) s.textContent = `${m.step}…`; if (b) b.value = m.fraction || 0; return; }
+        done(m);
+      };
+      speakerWorker.postMessage({ audio }, [audio.buffer]);
+    });
+    if (result.type === 'done' && result.segments.length) {
+      lines = applyGroups(alignLines(lines, result.segments));
+      renderLines();
+      notify(`${result.speakers} voice group${result.speakers === 1 ? '' : 's'} found. Name each one, then check the lines.`);
+    } else if (result.type === 'done') fallback('No voices could be grouped. Tag speakers by hand below.');
+    else if (result.type === 'skipped') fallback();
+    else fallback(result.missing ? 'Speaker grouping is not set up on this server yet. Tag speakers by hand below.' : 'Speaker grouping did not finish on this device. Tag speakers by hand below.');
+  }
 
   // ---------- Voice ----------
   function stopRecording() { stopVoice?.(); stopVoice = null; clearInterval(voiceTimer); $('[data-mic]').setAttribute('aria-pressed', 'false'); $('[data-mic-label]').textContent = 'Start talking'; $('.recording').hidden = true; renderSwitch(); }
@@ -300,23 +363,38 @@ export function createNoteEditor(root, ctx) {
     if (mode === 'voice') {
       if (!voice.supported) { notify(NO_VOICE, true); return; }
       if (stopVoice) { stopRecording(); return; }
-      setView('voice'); $('[data-mic]').click(); return;
+      setView('voice');
+      if (!groupBox.hidden && $('[data-group-on]').checked) { $('[data-group-consent]').focus(); return; }   // consent first, then Start talking
+      $('[data-mic]').click(); return;
     }
     if (stopVoice) stopRecording();
     setView(mode);
   }
-  $('[data-mic]').addEventListener('click', () => {
+  $('[data-mic]').addEventListener('click', async () => {
     if (stopVoice) { stopRecording(); return; }
-    voiceText = ''; lines = []; $('[data-voice-live]').textContent = 'Listening…';
+    voiceText = ''; lines = []; pieceStart = null; $('[data-voice-live]').textContent = 'Listening…';
+    grouping = groupingWanted();
+    if (grouping) {   // start the local recording first, so its clock and the line times agree
+      try { recorder = await (await import('./voice-recorder.js')).startLocalRecording(window); }
+      catch (error) { notify(`${error.message} Recording continues without speaker grouping.`, true); grouping = false; recorder = null; }
+    }
     try {
       stopVoice = startDictation(window, {
-        onText: (final, interim) => { voiceText = final; $('[data-voice-live]').innerHTML = `${esc(final)} <span class="interim">${esc(interim)}</span>`; },
-        onFinal: (piece) => { lines = addLine(lines, currentWho, piece, Date.now() - voiceStarted); },
-        onEnd: (final) => { voiceText = final || voiceText; if (lines.length) renderLines(); else if (voiceText.trim()) cleanTranscript(voiceText.trim()); },
+        onText: (final, interim) => { voiceText = final; if (interim && pieceStart === null) pieceStart = Date.now() - voiceStarted; $('[data-voice-live]').innerHTML = `${esc(final)} <span class="interim">${esc(interim)}</span>`; },
+        onFinal: (piece) => {
+          const now = Date.now() - voiceStarted;
+          lines = grouping ? addTimedLine(lines, currentWho, piece, pieceStart ?? Math.max(0, now - 2000), now) : addLine(lines, currentWho, piece, now);
+          pieceStart = null;
+        },
+        onEnd: (final) => {
+          voiceText = final || voiceText;
+          if (grouping) { finishGrouping(); return; }
+          if (lines.length) renderLines(); else if (voiceText.trim()) cleanTranscript(voiceText.trim());
+        },
         onError: (message) => { notify(message, true); stopRecording(); },
       });
-    } catch (error) { notify(error.message, true); return; }
-    voiceStarted = Date.now(); $('.recording').hidden = false; $('[data-mic]').setAttribute('aria-pressed', 'true'); $('[data-mic-label]').textContent = 'Stop';
+    } catch (error) { notify(error.message, true); recorder?.stop(); recorder = null; return; }
+    voiceStarted = recorder?.startedAt ?? Date.now(); $('.recording').hidden = false; $('[data-mic]').setAttribute('aria-pressed', 'true'); $('[data-mic-label]').textContent = 'Stop';
     voiceTimer = setInterval(() => { const t = formatTimer(Date.now() - voiceStarted); $('[data-voice-timer]').textContent = t; const label = root.querySelector('.input-mode.recording .im-label'); if (label) label.textContent = t; }, 250);
     renderSwitch();
   });

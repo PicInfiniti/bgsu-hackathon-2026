@@ -20,3 +20,6 @@ frontend/dist
 venv
 **/__pycache__
 **/.pytest_cache
+# Speaker-grouping models stay out of the image until their licence is decided (docs/diarization-evaluation.md)
+frontend/public/speaker-models
+frontend/public/speaker-models.tmp

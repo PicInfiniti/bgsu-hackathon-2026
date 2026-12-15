@@ -34,6 +34,7 @@ This is enforced **on the server**, not by hiding buttons:
 | Hard AI limits from the server's environment (`AI_HARD_LIMIT_TOKENS`, `AI_DAILY_LIMIT_TOKENS`): calls stop before anything is sent, Settings cannot lift them, and the check fails closed | When the server sets them | `test_ai_hard_limits.py` |
 | The online demo makes no AI calls unless the server allows it with both limits set | Always in demo mode | `test_demo_makes_no_ai_calls_unless_explicitly_allowed_with_limits` |
 | Unapproved drafts deleted after N days | Off | `test_privacy_controls.py` |
+| Speaker grouping runs on the coach's device: the local recording and voice comparisons never leave the page and are thrown away; saved lines keep no voice data; consent is asked for every recording | Off (opt-in) | `speaker-grouping.spec.js` (no request leaves the site; saved lines carry only name, times, text, source), `test_speaker_tags.py` |
 
 **Limits of these controls**
 - The health filter is a word list (injury, medical, trainer, insurance, rehab, concussion, and similar). A sentence that

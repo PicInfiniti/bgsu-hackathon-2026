@@ -54,6 +54,19 @@ calendar, chat between coach and player, sharing film and boards, the notebook, 
 player being refused every coach area, the phone layout of every coach and player page at 390 px, and an axe-core
 accessibility scan (WCAG 2.1 A and AA) of the sign-in page and every coach and player page.
 
+Speaker grouping has its own browser test, skipped unless you give it a synthetic meeting. It plays the meeting into
+the page through the browser's fake microphone, runs the real models, and checks the groups against the meeting's
+`.rttm` file. Only the browser's speech-to-text is replaced (it needs Google's or Microsoft's service).
+
+```powershell
+python scripts/get_speaker_models.py          # once; then npm run build
+$env:SPEAKER_WAV = "C:\path\to\B_three_clean.wav"   # with B_three_clean.rttm beside it
+npx playwright test e2e/speaker-grouping.spec.js
+```
+
+Results on 2026-12-15 (Edge, held-out synthetic meetings): three clean voices 30/30 lines in the right group; three
+voices with interruptions 26/30; two similar men's voices 22/24. The right number of groups each time.
+
 ## Extraction benchmark
 
 ```powershell

@@ -123,35 +123,41 @@ speaker model, including the int8 change I made to it.
 
 ## What this means for the app
 
-### How it would fit
+### How it fits (built 2026-12-15, Experimental)
 
 The Voice tab uses the browser's speech recognition. Chrome sends that audio to Google, and Edge sends it to
-Microsoft; the app already says so. That gives text and a time per line, but **no audio**. To group speakers, the
-app would also record the microphone locally (getUserMedia) while dictation runs. That recording never leaves the
-page.
+Microsoft; the app already says so. That gives text and a time per line, but **no audio**. With grouping turned on
+(and consent ticked for that recording), the page also records the microphone itself (`voice-recorder.js`, an
+AudioWorklet at 16 kHz). That recording never leaves the page.
 
 When the coach stops:
-1. The models load, with a progress bar.
-2. The groups are computed (in a Web Worker, so the page stays responsive).
-3. Each transcript line gets the group that overlaps it most (`alignTranscript` in speaker-groups.js).
-4. The coach sees "Speaker 1, Speaker 2, …" and names each group once from the existing speaker list. They can still
-   change any single line, as today.
+1. The models load once, with a progress bar (`speaker-worker.js`, a Web Worker, so the page stays responsive).
+2. The groups are computed (`speaker-groups.js`: the same steps as `pipeline_ref.py`; its features are checked
+   against the Python reference in `speaker-groups.test.js`).
+3. Each transcript line gets the group that overlaps it most (`alignLines`). Lines are kept one per dictated piece,
+   with a start and end time.
+4. The coach sees "Speaker 1, Speaker 2, …", names each group once from the speaker list, and can still change any
+   single line. A line the coach tapped by hand keeps the coach's tag.
 
-Nothing is guessed about who a person is, and nothing about voices is saved.
+If anything fails (no models, no microphone, too short, the coach skips), the lines stay and can be tagged by hand.
+
+**Browser check (Edge, fake microphone playing held-out synthetic meetings, real models, stand-in speech-to-text):**
+three clean voices 30/30 lines right, three voices with interruptions 26/30, two similar men's voices 22/24; the
+right number of groups each time; no request left the site; saved lines carry no voice data.
 
 ### Not yet done or tested
 
 - **Real people.** Synthetic voices are cleaner and more consistent than people. Accuracy on real coaches and players
-  in a real room is unknown. The next step is a consented recording, or a public meeting corpus such as AMI (CC BY
-  4.0).
-- **Transcript alignment** is written but not tested. Web Speech gives only an approximate time per line, so the
-  match will be approximate.
-- **Web Worker, progress UI, and recording alongside dictation:** not built.
-- **Phones, Firefox and Safari:** not tested (Firefox is not installed here, and there is no phone). The 4× throttled
-  run is only an estimate.
+  in a real room is unknown. Next: the volunteer test in [volunteer-voice-test.md](volunteer-voice-test.md).
+- **Real dictation timing.** The browser check replaced speech-to-text with exact times. Real Web Speech results
+  arrive a little late, so lines near a speaker change may land in the wrong group. Not yet measured.
+- **Phones, Firefox and Safari:** not tested (Firefox is not installed here, and there is no phone). The option is
+  hidden where the browser lacks the needed audio features.
 - **Overlapping speech** keeps only one speaker per moment.
 - **Settings** (threshold 0.45, 6% minimum share) were tuned on synthetic voices. On real voices they may need a
   "fewer / more speakers" control.
+- **Licence:** the CAM++ model card says apache-2.0, but it was trained on VoxCeleb ("for research purposes"). Decide
+  before any public deployment; the models are not committed and the online demo does not include them.
 
 ## Files
 
