@@ -45,6 +45,11 @@ Focus: make what exists reliable, tested and documented. No large new features.
   longer shown. Skill checks are written observations instead of 1–5 scores. Film packs never show a grade. "Attitude"
   is no longer a program standard. Ask Aivana and the preparation brief are told never to grade, rank or compare
   players. Older numbers stay in the database; nothing was deleted.
+- **$0 budget safeguards.** Hard AI token limits can be set only in the server's environment
+  (`AI_HARD_LIMIT_TOKENS`, `AI_DAILY_LIMIT_TOKENS`). They stop calls before anything is sent, cannot be raised from
+  Settings, and fail closed. The online demo blocks every AI call unless the server explicitly allows it with both
+  limits set; `render.yaml` keeps it off. DEPLOY.md says never to add a payment method, so Render suspends instead
+  of billing at its free limits.
 - Speaker grouping from one microphone was evaluated as a separate browser prototype on synthetic voices
   (docs/diarization-evaluation.md). It is not part of the app yet.
 - Four low-contrast spots found when more data is on screen were fixed; video players from YouTube and Vimeo are left out

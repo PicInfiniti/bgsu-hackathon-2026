@@ -31,6 +31,8 @@ This is enforced **on the server**, not by hiding buttons:
 | Health and insurance records never sent to Ask or the preparation brief | Always | `test_ask_never_reads_records_with_a_sensitive_topic_even_without_the_flag` |
 | Chat is never sent to Aivana | Always | `test_messages_are_encrypted_at_rest_and_never_reach_aivana` |
 | Token budget stops calls at 100% | When the coach sets a budget | `test_budget_at_100_percent_stops_calls_before_anything_is_sent...` |
+| Hard AI limits from the server's environment (`AI_HARD_LIMIT_TOKENS`, `AI_DAILY_LIMIT_TOKENS`): calls stop before anything is sent, Settings cannot lift them, and the check fails closed | When the server sets them | `test_ai_hard_limits.py` |
+| The online demo makes no AI calls unless the server allows it with both limits set | Always in demo mode | `test_demo_makes_no_ai_calls_unless_explicitly_allowed_with_limits` |
 | Unapproved drafts deleted after N days | Off | `test_privacy_controls.py` |
 
 **Limits of these controls**

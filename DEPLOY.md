@@ -7,6 +7,10 @@ This puts a **public demo** of the Django version online, so anyone with the lin
   night. It never uses your own computer's notebook or database.
 - **No passwords.** Visitors press **View as coach** or **View as player**.
 - **No AI and no cost.** Private mode is always on and no Aivana key is set on Render, so no AI call can be made.
+  A server-side guard also blocks every AI call in demo mode unless `DEMO_AI_ALLOWED=1` *and* both hard token limits
+  are set, so a key added by mistake still sends nothing. `render.yaml` sets `DEMO_AI_ALLOWED=0`.
+- **$0, always.** Never add a payment method to the Render or GitHub account. Without one, Render suspends free
+  services at the monthly limits (bandwidth, hours, build minutes) instead of billing. No custom domain is needed.
 - **Locked down.** Uploads, deleting, invites, sign-ups and account changes are turned off. Typing notes, chat,
   the calendar, the film room and strategy boards all work, and visitors' changes disappear at the next reset.
 - **Calls are off.** Voice and video calls across the internet need a TURN relay server, which the free demo doesn't
@@ -101,9 +105,10 @@ only when the file exists. The demo build leaves out the university's athletics 
 | `CSRF_TRUSTED_ORIGINS` | `https://*.onrender.com` | Forms and API calls from your Render address |
 | `DEMO_RESET_HOUR_UTC` | `8` | Nightly reset at 08:00 UTC (3 am US Eastern) |
 | `PORT` | `10000` | Where the server listens |
+| `DEMO_AI_ALLOWED` | `0` | Keeps every AI call blocked in the demo |
 
 Not set, on purpose: `AIVANA_API_KEY` (no AI in the demo) and `DATABASE_URL` (the free demo uses SQLite inside the
-container). For a real, lasting version later, add a PostgreSQL database and set `DATABASE_URL` to it. The code
+container). Render's free Postgres is deleted 30 days after creation, so it is not used. For a real, lasting version later, add a PostgreSQL database and set `DATABASE_URL` to it. The code
 already supports that. That is a separate, non-demo setup.
 
 ## Running the same thing on your computer (optional)

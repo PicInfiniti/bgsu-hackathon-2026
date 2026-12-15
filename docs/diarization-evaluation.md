@@ -113,13 +113,13 @@ Per scenario (Edge, fp32, held-out set), DER:
 | onnxruntime-web 1.22.0 | MIT | its package.json |
 | sherpa-onnx (only used for comparison, not needed in the final pipeline) | Apache-2.0 | pip metadata, project docs |
 | pyannote segmentation 3.0 (built-in pipeline only, not needed) | MIT (CNRS) | LICENSE file in the download |
-| CAM++ (WeSpeaker, VoxCeleb) | **CC BY 4.0** per WeSpeaker's docs; the Hugging Face card says Apache-2.0 | Web pages. Both allow commercial use **with attribution**. VoxCeleb's own terms are not confirmed |
+| CAM++ (WeSpeaker, VoxCeleb) | Hugging Face tag: Apache-2.0. WeSpeaker docs: follows VoxCeleb, CC BY 4.0. VoxCeleb (KAIST page): CC BY 4.0 **"for research purposes"**; Oxford pages: CC BY-SA 4.0 for metadata | Web pages, 2026-12-15. **Unclear for a public demo**: needs a decision, or another speaker model, before it ships |
 | TitaNet-small (NVIDIA) | **not confirmed** (its page returned 401) | not used |
 | 3D-Speaker ERes2Net (inside the sherpa bundle) | code Apache-2.0; weights **not confirmed** | not used |
-| Silero VAD v4 | the model file links to the silero-vad LICENSE; **I did not re-read it today** | to confirm |
+| Silero VAD v4 | MIT (silero-vad LICENSE file; keep the notice) | Read 2026-12-15. The README badge's alt text says CC BY-NC, but the badge itself and the LICENSE file say MIT |
 
-Before shipping: confirm the Silero and VoxCeleb terms, and add a credit line for CAM++ (and for the int8 change I
-made to it).
+Before shipping: decide on CAM++ (VoxCeleb's "research purposes" wording), and credit Silero VAD (MIT) and the
+speaker model, including the int8 change I made to it.
 
 ## What this means for the app
 

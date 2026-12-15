@@ -26,6 +26,8 @@ STATE_TTL = 15 * 60  # an AI-off state older than this is forgotten (the next ca
 def friendly(error):
     if getattr(error, 'reason', None) == 'budget':
         return BUDGET_USED
+    if getattr(error, 'reason', None) in ('hard_limit', 'demo'):
+        return str(error)
     text = FRIENDLY.get(getattr(error, 'kind', None))
     if text and error.kind == 'busy' and error.retry_after:
         text = f'Aivana is busy right now. Your notes are safe. Try again in {error.retry_after} seconds.'
@@ -65,6 +67,41 @@ def budget_guard():
         error.reason = 'budget'
         aivana._mark('out_of_tokens')
         raise error
+
+
+HARD_STOP = "AI help is paused: this server's free AI allowance is used up. Your notes are safe. You can keep working without AI."
+DEMO_STOP = "The online demo makes no AI calls, so it costs nothing to run. Demo mode shows prepared results instead."
+
+
+def _stop(text, reason):
+    error = aivana.AivanaError(text, 402, kind='out_of_tokens')
+    error.reason = reason
+    aivana._mark('out_of_tokens')
+    raise error
+
+
+def hard_guard():
+    """Runs before every Aivana call, before the coach's own budget. Limits come only from the server's
+    environment, so they cannot be raised from the app. Unlike the coach's budget, this guard fails closed:
+    if usage cannot be counted while a limit is set, nothing is sent."""
+    from django.conf import settings
+    hard, daily = settings.AI_HARD_LIMIT_TOKENS, settings.AI_DAILY_LIMIT_TOKENS
+    if settings.DEMO_MODE and not (settings.DEMO_AI_ALLOWED and hard is not None and daily is not None):
+        _stop(DEMO_STOP, 'demo')
+    if hard is None and daily is None:
+        return
+    try:
+        from datetime import datetime, timezone as tz
+        from django.db.models import F, Sum
+        from .models import AiUsage
+        tokens = lambda qs: qs.aggregate(t=Sum(F('input_tokens') + F('output_tokens')))['t'] or 0
+        today = datetime.now(tz.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        over = (hard is not None and tokens(AiUsage.objects.all()) >= hard) or \
+               (daily is not None and tokens(AiUsage.objects.filter(created_at__gte=today)) >= daily)
+    except Exception:  # noqa: BLE001 - cannot count, so do not spend
+        over = True
+    if over:
+        _stop(HARD_STOP, 'hard_limit')
 
 
 def notice_level(percent):

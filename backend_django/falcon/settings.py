@@ -31,6 +31,14 @@ if os.environ.get('RENDER_EXTERNAL_HOSTNAME'):
 # buttons instead of passwords, Private mode forced on (no AI calls, no key), no uploads/deleting/invites/account
 # changes, and no calls. See accounts/demo.py and DEPLOY.md.
 DEMO_MODE = os.environ.get('DEMO_MODE') == '1'
+# Hard AI limits set by whoever runs the server (environment only: nobody can change them from the app).
+# They protect a $0 budget: when a limit is reached, AI features pause and the rest of the app keeps working.
+#   AI_HARD_LIMIT_TOKENS: all Aivana tokens this server may ever use (as counted in its own database).
+#   AI_DAILY_LIMIT_TOKENS: tokens per UTC day.
+# The online demo makes no AI calls at all unless DEMO_AI_ALLOWED=1 AND both limits are set.
+AI_HARD_LIMIT_TOKENS = int(os.environ['AI_HARD_LIMIT_TOKENS']) if os.environ.get('AI_HARD_LIMIT_TOKENS') else None
+AI_DAILY_LIMIT_TOKENS = int(os.environ['AI_DAILY_LIMIT_TOKENS']) if os.environ.get('AI_DAILY_LIMIT_TOKENS') else None
+DEMO_AI_ALLOWED = os.environ.get('DEMO_AI_ALLOWED') == '1'
 DEMO_RESET_HOUR_UTC = int(os.environ.get('DEMO_RESET_HOUR_UTC', '8'))   # 08:00 UTC = 3 am US Eastern
 # The built page (npm run build) served by Django from the same address, so the app needs only one server.
 FRONTEND_DIST = Path(os.environ.get('FRONTEND_DIST') or (REPO_DIR / 'frontend' / 'dist'))
