@@ -190,6 +190,6 @@ components keep their own licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES
 
 For licensing permissions, commercial use, collaboration and project inquiries, contact **Salma Hasannejad**:
 
-- Email: salmahasannejad70@gmail.com
+- Email: [salmahasannejad70@gmail.com](mailto:salmahasannejad70@gmail.com)
 - GitHub: [FlowerSalma](https://github.com/FlowerSalma)
 - LinkedIn: [salma-hasannejad](https://www.linkedin.com/in/salma-hasannejad)
