@@ -196,11 +196,11 @@ def homework(meetings, players, include_sensitive=False):
 
 # Program standards (from USA Football's "What do coaches want from their players").
 # These are not scores: only counts of approved notes the coach tagged with a standard.
+# "Attitude" was removed: it judges the person, not something a coach can observe. Old tags stay on the notes.
 STANDARDS = [('prepared', 'Prepared & on time', ('prepared', 'on time', 'prepared & on time', 'preparation', 'punctual')),
              ('effort', 'Effort', ('effort', 'hustle')),
              ('communication', 'Communication', ('communication', 'communicate')),
              ('ownership', 'Ownership', ('ownership', 'accountability')),
-             ('attitude', 'Attitude', ('attitude',)),
              ('respect', 'Respect', ('respect',))]
 
 

@@ -25,7 +25,7 @@ $cream: #fff8f2;
 .hw-chip, .ev-type { flex-shrink: 0; font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 3px 8px; border-radius: 99px; background: #f3e9df; color: $brown; min-width: 62px; text-align: center; }
 .hw-late .hw-chip { background: #ffe3d6; color: #a33010; }
 .hw-soon .hw-chip { background: #fff1c9; color: #7a5600; }
-.hw-done { opacity: .6; .hw-chip { background: #dff2e6; color: #1f6f43; } }
+.hw-done { .hw-chip { background: #dff2e6; color: #1f6f43; } strong { color: #5f564b; font-weight: 600; } small { color: #6f665a; } }   // done items look quieter without fading below readable contrast
 .ev-game .ev-type { background: #d24200; color: #fff; }
 .pa-day h3 { font-size: .85rem; text-transform: uppercase; letter-spacing: .05em; color: #8a6a57; margin: 12px 0 2px; }
 .pa-note-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; textarea { font: inherit; border: 1px solid #e3cdbb; border-radius: 10px; padding: 10px 12px; resize: vertical; } }

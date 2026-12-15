@@ -44,7 +44,9 @@ def test_links_clips_notes_grades_playlists_and_summaries():
     assert graded[0]['result'] == 'won'
     send(c, 'put', f"/api/clips/{clip['id']}/grades/p01", {'result': 'critical'})
     summary = c.get(f"/api/films/{film['id']}/grade-summary").json()
-    assert (summary['p01']['plays'], summary['p01']['critical'], summary['p01']['percent']) == (1, 1, 0)
+    assert summary['p01']['plays'] == 1
+    assert not {'percent', 'label', 'won', 'critical'} & set(summary['p01'])   # play checks are never turned into a grade
+    assert 'percent' not in str(c.get('/api/players/p01/film-summary').json())
     assert send(c, 'put', f"/api/clips/{clip['id']}/grades/p01", {'result': 'great'}).status_code == 422
     send(c, 'put', f"/api/films/{film['id']}/summary/p01", {'coaching_points': 'Eyes first', 'work_on': 'Release', 'summary': 'Good week'})
     assert c.get(f"/api/films/{film['id']}/grade-summary").json()['p01']['written']['work_on'] == 'Release'
@@ -71,11 +73,16 @@ def test_drawings_skill_checks_and_packs():
     conflict = send(c, 'put', f"/api/diagrams/{drawing['id']}", {'title': 'Old tab', 'objects': [], 'base_updated_at': '2000-01-01T00:00:00'})
     assert conflict.status_code == 409
     assert send(c, 'post', '/api/diagrams', {'objects': [{'type': 'laser'}]}).status_code == 422
-    checks = send(c, 'post', '/api/players/p01/skill-checks', {'skill': 'Route precision', 'score': 2, 'why': 'Rounded the break'}).json()
-    send(c, 'post', '/api/players/p01/skill-checks', {'skill': 'Route precision', 'score': 4, 'why': 'Sharp cut', 'check_date': '2099-01-01'})
-    trend = c.get('/api/players/p01/skill-checks').json()['skills']['Route precision']
-    assert trend['label'] == 'Improving' and checks['scale'][0] == 'Lots of work'
-    assert send(c, 'post', '/api/players/p01/skill-checks', {'skill': 'x', 'score': 9, 'why': 'y'}).status_code == 422
+    send(c, 'post', '/api/players/p01/skill-checks', {'skill': 'Route precision', 'why': 'Rounded the break'})
+    send(c, 'post', '/api/players/p01/skill-checks', {'skill': 'Route precision', 'why': 'Sharp cut', 'check_date': '2099-01-01'})
+    checks = c.get('/api/players/p01/skill-checks').json()
+    skill = checks['skills']['Route precision']
+    assert skill['latest']['why'] == 'Sharp cut' and skill['count'] == 2 and [h['why'] for h in skill['history']] == ['Rounded the break', 'Sharp cut']
+    assert 'scale' not in checks and all('score' not in r for r in checks['checks']) and 'label' not in skill   # observations, never numbers
+    assert send(c, 'post', '/api/players/p01/skill-checks', {'skill': 'x', 'score': 3, 'why': 'y'}).status_code == 422   # numbers are refused
+    from film.models import SkillCheck   # an old numbered check is kept in the data, just not shown
+    SkillCheck.objects.create(player_id='p01', skill='Old', score=4, why='From before', check_date='2026-01-01', created_at='2026-01-01T00:00:00')
+    assert c.get('/api/players/p01/skill-checks').json()['skills']['Old']['latest']['why'] == 'From before' and SkillCheck.objects.get(skill='Old').score == 4
     assert c.get('/api/position-skills/WR').json()[0] == 'Route precision'
     clip = send(c, 'post', f"/api/films/{film['id']}/clips", {'start_s': 1, 'end_s': 5, 'player_ids': ['p01']}).json()
     private = send(c, 'post', f"/api/films/{film['id']}/notes", {'t_seconds': 2, 'text': 'Ankle injury check', 'player_ids': ['p01'], 'show_in_pack': True}).json()
@@ -83,11 +90,12 @@ def test_drawings_skill_checks_and_packs():
     blocked = send(c, 'post', '/api/film-packs', {'title': 'Week 12', 'audience_kind': 'player', 'audience_ref': 'p01', 'note_ids': [private['id']]})
     assert blocked.status_code == 422  # health words never go in a pack
     pack = send(c, 'post', '/api/film-packs', {'title': 'Week 12', 'audience_kind': 'player', 'audience_ref': 'p01', 'clip_ids': [clip['id']],
-                                               'note_ids': [public['id']], 'diagram_ids': [drawing['id']], 'questions': ['What did you see?']}).json()
+                                               'note_ids': [public['id']], 'diagram_ids': [drawing['id']], 'questions': ['What did you see?'], 'include_scores': True}).json()
     assert pack['state'] == 'ready'
     anyone = Client()  # the link works without signing in (the token is the key)
     view = anyone.get(f"/api/pack/{pack['token']}").json()
     assert [n['text'] for n in view['notes']] == ['Great release'] and len(view['clips']) == 1
+    assert 'film_grade' not in view   # even an old request for scores shows the player no grade
     assert anyone.post(f"/api/pack/{pack['token']}/watched").status_code == 200
     assert any(p['watched_at'] for p in c.get('/api/film-packs').json())
     send(c, 'post', f"/api/film-packs/{pack['id']}/revoke")

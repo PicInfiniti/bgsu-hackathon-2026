@@ -1,6 +1,6 @@
-// Film room: library, player screen, notes at a time, clips, Quick grade,
+// Film room: library, player screen, notes at a time, clips, Play checks (✓/✗ per play, never a grade or %),
 // cut-ups / Teach list, drawings on a frame, and Film packs.
-import { mmss, parseTime, isTypingTarget, filmKey, linkInfo, clipAt, clipTitle, tagsFromText, DISTANCE_LABELS, ZONE_LABELS, PLAY_LABELS } from './film-math.js';
+import { mmss, parseTime, isTypingTarget, filmKey, linkInfo, clipAt, clipTitle, playChecks, tagsFromText, DISTANCE_LABELS, ZONE_LABELS, PLAY_LABELS } from './film-math.js';
 import { openWhiteboard } from './whiteboard.js';
 
 const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -64,7 +64,7 @@ export function createFilmRoom(root, ctx) {
   let tab = 'films', films = [], film = null, player = null, clips = [], notes = [], grades = [], drawings = [], summary = {};
   let side = 'notes', now = 0, markIn = null, markOut = null, loopClip = false, gradeState = { clip: 0, player: 0 }, recap = null, filters = { kind: '', room: '', search: '', mine: false };
 
-  root.innerHTML = `<p class="film-about">For coaches and staff. <strong>Films</strong>: game and practice video with notes at a time, clips and Quick grades. <strong>Cut-ups &amp; Teach list</strong>: clips picked by filters (a cut-up) or a hand-picked teaching order (Teach list, up to 15). <strong>Film packs</strong>: a read-only page for one player or position room with chosen clips, notes, drawings and homework. <strong>Playbook</strong>: play diagrams drawn on the Playboard (routes, coverages), not video.</p><div class="film-tabs" role="tablist">${[['films', 'Films'], ['cutups', 'Cut-ups & Teach list'], ['packs', 'Film packs'], ['playbook', 'Playbook']].map(([k, v]) => `<button type="button" role="tab" data-film-tab="${k}">${v}</button>`).join('')}</div><div data-film-body></div><aside class="event-panel film-panel" data-film-panel hidden></aside>`;
+  root.innerHTML = `<p class="film-about">For coaches and staff. <strong>Films</strong>: game and practice video with notes at a time, clips and Play checks (did each player do the assignment on that play; no grades or percentages). <strong>Cut-ups &amp; Teach list</strong>: clips picked by filters (a cut-up) or a hand-picked teaching order (Teach list, up to 15). <strong>Film packs</strong>: a read-only page for one player or position room with chosen clips, notes, drawings and homework. <strong>Playbook</strong>: play diagrams drawn on the Playboard (routes, coverages), not video.</p><div class="film-tabs" role="tablist">${[['films', 'Films'], ['cutups', 'Cut-ups & Teach list'], ['packs', 'Film packs'], ['playbook', 'Playbook']].map(([k, v]) => `<button type="button" role="tab" data-film-tab="${k}">${v}</button>`).join('')}</div><div data-film-body></div><aside class="event-panel film-panel" data-film-panel hidden></aside>`;
   const $ = (s) => root.querySelector(s);
   const body = () => $('[data-film-body]');
 
@@ -88,7 +88,7 @@ export function createFilmRoom(root, ctx) {
         <button type="button" class="primary" data-add-film>+ Add film</button></div>
       <div class="film-grid">${films.map(f => `<button type="button" class="film-card" data-open-film="${f.id}"><span class="film-thumb ${f.link_kind}">${f.link_kind === 'youtube' ? `<img src="https://i.ytimg.com/vi/${esc(f.embed_id)}/mqdefault.jpg" alt="" loading="lazy">` : f.source_type === 'upload' ? '▶' : f.link_kind === 'hudl' ? 'Hudl' : f.link_kind === 'drive' ? 'Drive' : '▶'}</span>
         <span class="film-card-body"><strong>${esc(f.title)}</strong><small>${esc(f.film_date)} · ${KIND_LABEL[f.kind]}${f.opponent ? ` · ${esc(f.opponent)}` : ''}</small>
-        <small>${f.clip_count} clips · ${f.note_count} notes · ${f.graded_clips} graded</small>
+        <small>${f.clip_count} clips · ${f.note_count} notes · ${f.graded_clips} checked</small>
         <span class="film-card-foot"><span class="status-pill ${f.status}">${STATUS_LABEL[f.status]}</span>${f.assigned_to ? `<span class="muted">→ ${esc(f.assigned_to)}</span>` : ''}${f.needs_convert ? '<span class="late-word">Needs MP4</span>' : ''}</span></span></button>`).join('') || '<p class="radar-empty">No film yet. Press + Add film to upload a video or paste a YouTube, Vimeo, Hudl or Google Drive link.</p>'}</div>`;
   }
   function addFilmPanel() {
@@ -143,9 +143,9 @@ export function createFilmRoom(root, ctx) {
           <button type="button" class="secondary compact" data-act="note">＋ Note at <span data-note-time>00:00</span></button>
           <button type="button" class="secondary compact" data-act="draw" title="Draw on this frame (D)">✎ Draw</button>
         </div>
-        <p class="key-help">Keys: Space/K play · J/L ∓5 s · ←/→ frame · N note · D draw · G grade · [ or I mark in · ] or O mark out. Keys pause while you type.</p>
+        <p class="key-help">Keys: Space/K play · J/L ∓5 s · ←/→ frame · N note · D draw · G play check · [ or I mark in · ] or O mark out. Keys pause while you type.</p>
       </div>
-      <div class="film-right"><div class="film-side-tabs" role="tablist">${[['notes', 'Notes'], ['clips', 'Clips'], ['grade', 'Quick grade'], ['summary', 'Summary']].map(([k, v]) => `<button type="button" role="tab" data-side="${k}">${v}</button>`).join('')}</div><div data-side-body></div></div></div></div>`;
+      <div class="film-right"><div class="film-side-tabs" role="tablist">${[['notes', 'Notes'], ['clips', 'Clips'], ['grade', 'Play checks'], ['summary', 'Summary']].map(([k, v]) => `<button type="button" role="tab" data-side="${k}">${v}</button>`).join('')}</div><div data-side-body></div></div></div></div>`;
     player = await makePlayer($('[data-stage]'), film, onTime).catch(error => { notify(error.message, true); return makePlayer($('[data-stage]'), { ...film, link_kind: 'hudl', source_ref: film.source_ref }, onTime); });
     root.querySelectorAll('[data-frame]').forEach(b => { b.disabled = !player.canFrame; b.title = player.canFrame ? b.title : 'Frame step works on uploaded video only'; });
     if (at != null) player.seek(at);
@@ -200,23 +200,24 @@ export function createFilmRoom(root, ctx) {
   function clipPlayers(c) { return c ? (c.player_ids.length ? c.player_ids : film.player_ids) : []; }
   function renderGrade(el) {
     const c = clips[gradeState.clip];
-    if (!c) { el.innerHTML = '<p class="radar-empty">Make clips first (Clips tab). Quick grade works one clip at a time.</p>'; return; }
+    if (!c) { el.innerHTML = '<p class="radar-empty">Make clips first (Clips tab). Play checks work one clip at a time.</p>'; return; }
     const list = clipPlayers(c);
     el.innerHTML = `<div class="grade-head"><button type="button" class="icon-button" data-grade-clip="-1" aria-label="Previous clip">◀</button><div><strong>${esc(clipTitle(c))}</strong><small>Clip ${gradeState.clip + 1} of ${clips.length} · ${mmss(c.start_s)}–${mmss(c.end_s)}</small></div><button type="button" class="icon-button" data-grade-clip="1" aria-label="Next clip">▶</button></div>
-      <button type="button" class="secondary compact" data-bulk>Everyone did his job</button>
-      <p class="key-help">↑/↓ player · 1 ✓ did the job · 0 ✗ missed · Shift+8 ✗* critical · Enter next clip</p>
+      <button type="button" class="secondary compact" data-bulk>Everyone did their assignment</button>
+      <p class="key-help">↑/↓ player · 1 ✓ did the assignment · 0 ✗ missed it · Shift+8 ✗* missed, big result · Enter next clip</p>
       <ul class="grade-rows">${list.map((pid, i) => { const g = grades.find(x => x.clip_id === c.id && x.player_id === pid); return `<li class="${i === gradeState.player ? 'cursor' : ''} ${g ? `g-${g.result}` : ''}" data-grade-row="${i}"><span class="who">${esc(shortName(pid))}</span>
-        <span class="grade-buttons">${[['won', '✓', 'Did the job'], ['lost', '✗', 'Missed'], ['critical', '✗*', 'Critical mistake']].map(([r, s, t]) => `<button type="button" data-grade="${r}" data-pid="${pid}" aria-pressed="${g?.result === r}" title="${t}">${s}</button>`).join('')}</span>
-        <span class="marks"><button type="button" data-mark="technique" data-pid="${pid}" aria-pressed="${g?.technique === 1}" title="Technique +">T${g?.technique === 0 ? '−' : '+'}</button><button type="button" data-mark="effort" data-pid="${pid}" aria-pressed="${g?.effort === 1}" title="Effort +">E${g?.effort === 0 ? '−' : '+'}</button></span>
-        <input list="reasons" data-reason="${pid}" value="${esc(g?.reason || '')}" placeholder="Reason" maxlength="140"></li>`; }).join('') || '<li class="radar-empty">Tag players on this clip (Clips tab) or add players to the film.</li>'}</ul>
+        <span class="grade-buttons">${[['won', '✓', 'Did the assignment'], ['lost', '✗', 'Missed the assignment'], ['critical', '✗*', 'Missed it, with a big result (e.g. a turnover)']].map(([r, s, t]) => `<button type="button" data-grade="${r}" data-pid="${pid}" aria-pressed="${g?.result === r}" title="${t}">${s}</button>`).join('')}</span>
+        <input list="reasons" data-reason="${pid}" value="${esc(g?.reason || '')}" placeholder="What happened (e.g. late read)" maxlength="140" aria-label="What happened"></li>`; }).join('') || '<li class="radar-empty">Tag players on this clip (Clips tab) or add players to the film.</li>'}</ul>
       <datalist id="reasons">${REASONS.map(r => `<option value="${r}">`).join('')}</datalist>`;
   }
   async function renderSummary(el) {
     try { summary = await api(`/films/${film.id}/grade-summary`, undefined, 'GET'); } catch (error) { notify(error.message, true); }
     const ids = Object.keys(summary);
-    el.innerHTML = ids.length ? `<table class="grade-table"><thead><tr><th>Player</th><th>Plays</th><th>%</th><th>Critical</th><th>Target 80%</th></tr></thead><tbody>${ids.map(pid => { const s = summary[pid]; return `<tr><td><button type="button" class="text-button" data-open-player="${pid}">${esc(shortName(pid))}</button></td><td>${s.plays}</td><td>${s.percent ?? '—'}</td><td class="${s.critical ? 'late-word' : ''}">${s.critical}</td><td>${s.label ? `<span class="status-chip ${s.label === 'On target' ? 'green' : 'red'}"><i></i>${s.label}</span>` : ''}</td></tr>`; }).join('')}</tbody></table>
+    const missed = (pid) => playChecks(grades.filter(g => g.player_id === pid)).goOver.map(g => { const c = clips.find(x => x.id === g.clip_id); return `${c ? esc(clipTitle(c)) : 'Clip'}${g.reason ? `: ${esc(g.reason)}` : ''}`; });
+    el.innerHTML = ids.length ? `<p class="muted">Plays checked and the plays to go over together. No grades, percentages or targets: the app supports development, it does not rate players.</p>
+      <table class="grade-table"><thead><tr><th>Player</th><th>Plays checked</th><th>Go over together</th></tr></thead><tbody>${ids.map(pid => { const s = summary[pid]; const m = missed(pid); return `<tr><td><button type="button" class="text-button" data-open-player="${pid}">${esc(shortName(pid))}</button></td><td>${s.plays}</td><td>${m.length ? `<ul class="plain-list">${m.map(x => `<li>${x}</li>`).join('')}</ul>` : '<span class="muted">Nothing to go over</span>'}</td></tr>`; }).join('')}</tbody></table>
       <h4>Player film summary</h4><select data-sum-player>${ids.map(pid => `<option value="${pid}">${esc(nameOf(pid))}</option>`).join('')}</select>
-      <div data-sum-form></div>` : '<p class="radar-empty">Grade a few clips first. % is worked out by code: plays won ÷ plays graded. Aivana never grades.</p>';
+      <div data-sum-form></div>` : '<p class="radar-empty">Check a few plays first. There are no grades or percentages, and Aivana never judges players.</p>';
     if (ids.length) summaryForm(ids[0]);
   }
   function summaryForm(pid) {
@@ -340,7 +341,6 @@ export function createFilmRoom(root, ctx) {
       <fieldset><legend>Drawings (up to 3)</legend><div class="pick-list">${diagrams.map(d => `<label><input type="checkbox" name="diagram" value="${d.id}"> ${esc(d.title)}</label>`).join('') || '<p class="muted">No drawings yet.</p>'}</div></fieldset>
       <label>Questions (1–3, one per line)<textarea name="questions" rows="3" placeholder="What did the safety do before the snap?"></textarea></label>
       <label>Homework (one per line)<textarea name="homework" rows="2" placeholder="Watch these clips twice before Thursday"></textarea></label>
-      <label class="check-line"><input type="checkbox" name="include_scores"> Show his Quick grade % (off by default)</label>
       <p class="muted">Health and insurance notes are never included. The link works on this computer and local network only.</p>
       <button type="submit" class="primary">Make film pack</button></form></section>
       <section class="panel"><h3>Film packs</h3><ul class="pack-list">${packs.map(p => `<li class="state-${p.state}"><div><strong>${esc(p.title)}</strong><small>${p.audience_kind === 'player' ? esc(nameOf(p.audience_ref)) : `${esc(p.audience_ref)} room`}${p.due_date ? ` · due ${esc(p.due_date)}` : ''}</small>
@@ -385,15 +385,6 @@ export function createFilmRoom(root, ctx) {
     }
     const gc = t.closest('[data-grade-clip]'); if (gc) { gradeState = { clip: Math.max(0, Math.min(clips.length - 1, gradeState.clip + Number(gc.dataset.gradeClip))), player: 0 }; if (clips[gradeState.clip]) player.seek(clips[gradeState.clip].start_s); renderSide(); return; }
     const g = t.closest('[data-grade]'); if (g) { grade(g.dataset.pid, g.dataset.grade); return; }
-    const mark = t.closest('[data-mark]');
-    if (mark) {
-      const c = clips[gradeState.clip]; const row = grades.find(x => x.clip_id === c.id && x.player_id === mark.dataset.pid);
-      if (!row) { notify('Tap ✓, ✗ or ✗* first.', true); return; }
-      const key = mark.dataset.mark; const value = row[key] === 1 ? 0 : row[key] === 0 ? null : 1;
-      const fresh = await api(`/clips/${c.id}/grades/${row.player_id}`, { result: row.result, technique: key === 'technique' ? value : row.technique, effort: key === 'effort' ? value : row.effort, reason: row.reason }, 'PUT').catch(error => { notify(error.message, true); return null; });
-      if (fresh) { grades = grades.filter(x => x.clip_id !== c.id).concat(fresh); renderSide(); }
-      return;
-    }
     if (t.closest('[data-bulk]')) { const c = clips[gradeState.clip]; try { const fresh = await api(`/clips/${c.id}/grades/bulk`, { player_ids: clipPlayers(c), keep_existing: true }); grades = grades.filter(x => x.clip_id !== c.id).concat(fresh); renderSide(); renderMarks(); notify('Everyone marked ✓. Change the few who missed.'); } catch (error) { notify(error.message, true); } return; }
     const hw = t.closest('[data-homework]');
     if (hw) {
@@ -486,7 +477,7 @@ export function createFilmRoom(root, ctx) {
     if (form.matches('[data-written]')) { try { await api(`/films/${film.id}/summary/${form.dataset.written}`, Object.fromEntries(f), 'PUT'); notify('Summary saved.'); } catch (error) { notify(error.message, true); } }
     if (form.matches('[data-pack-form]')) {
       const [kind, ref] = f.get('audience').split(':');
-      const data = { title: f.get('title'), audience_kind: kind, audience_ref: ref, due_date: f.get('due_date') || null, clip_ids: f.getAll('clip').map(Number), good_clip_ids: f.getAll('good').map(Number), note_ids: f.getAll('note').map(Number), diagram_ids: f.getAll('diagram').map(Number), questions: f.get('questions').split('\n').map(x => x.trim()).filter(Boolean), homework: f.get('homework').split('\n').map(x => x.trim()).filter(Boolean), include_scores: f.get('include_scores') === 'on' };
+      const data = { title: f.get('title'), audience_kind: kind, audience_ref: ref, due_date: f.get('due_date') || null, clip_ids: f.getAll('clip').map(Number), good_clip_ids: f.getAll('good').map(Number), note_ids: f.getAll('note').map(Number), diagram_ids: f.getAll('diagram').map(Number), questions: f.get('questions').split('\n').map(x => x.trim()).filter(Boolean), homework: f.get('homework').split('\n').map(x => x.trim()).filter(Boolean) };
       if (data.diagram_ids.length > 3) { notify('Pick up to 3 drawings.', true); return; }
       try { const pack = await api('/film-packs', data); await showPacks(); notify('Link ready to send. It works on this computer and local network only.'); try { await navigator.clipboard.writeText(`${location.origin}/pack/${pack.token}`); } catch { /* copy button still works */ } } catch (error) { notify(error.message, true); }
     }

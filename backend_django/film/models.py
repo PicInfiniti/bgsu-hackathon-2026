@@ -153,7 +153,7 @@ class PositionSkill(models.Model):
 class SkillCheck(models.Model):
     player_id = models.CharField(max_length=20, db_index=True)
     skill = models.CharField(max_length=60)
-    score = models.IntegerField()
+    score = models.IntegerField(null=True, blank=True)   # old 1-5 numbers are kept; new checks are written observations only
     why = EncryptedTextField()
     source_kind = models.CharField(max_length=20, null=True, blank=True)
     source_ref = models.CharField(max_length=120, null=True, blank=True)

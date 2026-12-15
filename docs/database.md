@@ -24,7 +24,7 @@ migrations (`python manage.py migrate`). Fields marked 🔒 are encrypted with F
 | schedule | `schedule_event`, `schedule_gamelist`, `schedule_gameplayer` | Events and "Who played?" lists | — |
 | film | `film_film`, `film_clip`, `film_playlist`, `film_playlistclip` | Films, clips, cut-ups | — |
 | film | `film_filmnote`, `film_filmsummary` | Coach film notes and per-player summaries | 🔒 text, coaching points, work on, summary |
-| film | `film_quickgrade`, `film_skillcheck` | The coach's own per-play notes and skill checks | 🔒 skill-check reason |
+| film | `film_quickgrade`, `film_skillcheck` | The coach's per-play checks (✓/✗ and what happened) and written skill observations. Old 1–5 numbers and Technique/Effort marks stay in the table but are no longer shown or sent anywhere | 🔒 skill-check reason |
 | film | `film_playdiagram`, `film_diagramplayer`, `film_positionskill` | Playboard drawings, skill lists | — |
 | film | `film_filmpack` | Read-only film links for players (token, expiry) | — |
 | boards | `boards_board` | Strategy boards with a revision number | 🔒 body |

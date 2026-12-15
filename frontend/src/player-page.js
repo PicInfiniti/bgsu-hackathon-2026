@@ -4,7 +4,8 @@ const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 
 export const ROOMS = { QB: 'Quarterbacks room', RB: 'Running backs room', WR: 'Receivers room', TE: 'Tight ends room', OL: 'Offensive line room', DL: 'Defensive line room', LB: 'Linebackers room', DB: 'Secondary room', ST: 'Special teams room' };
 // Program standards (USA Football, "What do coaches want from their players"). Tags the coach sets; never scores.
-export const STANDARD_TAGS = [['prepared', 'Prepared & on time'], ['effort', 'Effort'], ['communication', 'Communication'], ['ownership', 'Ownership'], ['attitude', 'Attitude'], ['respect', 'Respect']];
+export const STANDARD_TAGS = [['prepared', 'Prepared & on time'], ['effort', 'Effort'], ['communication', 'Communication'], ['ownership', 'Ownership'], ['respect', 'Respect']]
+// "Attitude" is not a standard: it judges the person rather than something a coach can observe. Old tags stay on notes.;
 export const TABS = [['overview', 'Overview'], ['timeline', 'Timeline'], ['assignments', 'Assignments'], ['film', 'Film & diagrams'], ['development', 'Development']];
 export const initialsOf = (name = '') => name.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase();
 const applies = (i, id) => i.player_id === id || (i.player_ids || []).includes(id);

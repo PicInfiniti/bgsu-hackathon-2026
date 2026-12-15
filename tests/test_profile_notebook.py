@@ -141,16 +141,16 @@ class StandardsTests(unittest.TestCase):
         meetings = [
             {'id': 'm1', 'date': '2026-11-18', 'items': [item(1, 'praise', ['effort']), item(2, 'improvement', ['Communication']),
                                                          item(3, 'praise', ['effort', 'respect']), item(4, 'action', ['effort']),
-                                                         item(5, 'improvement', ['attitude'], sensitive=True), item(6, 'praise', ['footwork'])]},
+                                                         item(5, 'improvement', ['effort'], sensitive=True), item(6, 'praise', ['footwork'])]},
             {'id': 'm2', 'date': '2026-10-01', 'items': [item(7, 'praise', ['effort'])]},  # older than 30 days
             {'id': 'm3', 'date': '2026-11-19', 'items': [{**item(8, 'praise', ['effort']), 'player_id': 'p02'}]}]
         result = {s['key']: s for s in standard_counts(meetings, pid, '2026-11-21')['standards']}
-        self.assertEqual((result['effort']['praise'], result['effort']['concern']), (2, 0))
+        self.assertEqual((result['effort']['praise'], result['effort']['concern']), (2, 0))  # item 5 is sensitive: never counted
         self.assertEqual((result['communication']['praise'], result['communication']['concern']), (0, 1))
         self.assertEqual(result['respect']['praise'], 1)
-        self.assertEqual(result['attitude']['concern'], 0)  # sensitive notes are never counted
+        self.assertNotIn('attitude', result)  # not a standard: it judges the person; the old tag stays on the note
         self.assertEqual([n['item_id'] for n in result['effort']['notes']], ['i1', 'i3'])  # links to the notes
-        self.assertEqual(list(result), ['prepared', 'effort', 'communication', 'ownership', 'attitude', 'respect'])
+        self.assertEqual(list(result), ['prepared', 'effort', 'communication', 'ownership', 'respect'])
 
 
 if __name__ == '__main__':

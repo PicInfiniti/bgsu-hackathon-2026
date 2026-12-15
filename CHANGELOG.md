@@ -40,6 +40,13 @@ Focus: make what exists reliable, tested and documented. No large new features.
   keeps everything local. Private mode does not cover browser dictation; docs/privacy-and-security.md says so.
 - The player menu no longer shows "Health — soon"; the page is on the roadmap.
 - Calls and the two-microphone voice split are marked experimental, and the split says it gives audio tracks, not text.
+- **The app no longer grades players.** Film "Quick grade" is now "Play checks": ✓ did the assignment, ✗ missed it, and
+  what happened, with a "go over together" list instead of a percentage and an 80% target. Technique/Effort marks are no
+  longer shown. Skill checks are written observations instead of 1–5 scores. Film packs never show a grade. "Attitude"
+  is no longer a program standard. Ask Aivana and the preparation brief are told never to grade, rank or compare
+  players. Older numbers stay in the database; nothing was deleted.
+- Four low-contrast spots found when more data is on screen were fixed; video players from YouTube and Vimeo are left out
+  of the accessibility scan (third-party pages).
 
 **Docs**
 - Screenshots of the demo (desktop and phone, made-up data) in `docs/screenshots/`, with the script that makes them.

@@ -33,7 +33,6 @@ export async function renderPack(root, token) {
     ${pack.diagrams.length ? `<section><h2>Drawings</h2>${pack.diagrams.map(d => `<figure>${d.has_preview ? `<img src="/api/pack/${encodeURIComponent(token)}/diagrams/${d.id}.png" alt="${esc(d.alt_text || d.title)}">` : ''}<figcaption><strong>${esc(d.title)}</strong>${d.remember ? ` · ${esc(d.remember)}` : ''}</figcaption></figure>`).join('')}</section>` : ''}
     ${clips(pack.good_plays, 'Good plays')}
     ${pack.questions.length ? `<section><h2>Think about it</h2><ol>${pack.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ol></section>` : ''}
-    ${pack.film_grade ? `<section><h2>Your Quick grade</h2><p>${pack.film_grade.percent ?? '—'}% on ${pack.film_grade.plays} plays (target 80%).</p></section>` : ''}
     <footer class="pack-foot"><button type="button" class="pack-watched" data-watched ${pack.watched_at ? 'disabled' : ''}>${pack.watched_at ? '✓ You marked this as watched' : 'I watched it'}</button><button type="button" class="pack-print" data-print>Download PDF</button>
       <p class="muted">Read-only. This link works on this computer and local network only and closes ${esc(pack.expires_at.slice(0, 10))}.</p></footer></main>`;
   root.querySelector('[data-print]').addEventListener('click', () => window.print());

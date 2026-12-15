@@ -43,11 +43,10 @@ export function linkInfo(url) {
   return { ok: false, error: 'Only YouTube, Vimeo, Hudl and Google Drive links are allowed.' };
 }
 
-/** Percent of plays won per player; critical counts as a miss. Mirrors the backend. */
-export function gradeSummary(rows, target = 80) {
-  const plays = rows.length, won = rows.filter(r => r.result === 'won').length, critical = rows.filter(r => r.result === 'critical').length;
-  const percent = plays ? Math.round(100 * won / plays) : null;
-  return { plays, won, critical, percent, label: percent === null ? null : percent >= target ? 'On target' : 'Below target' };
+/** Play checks for one player: how many plays were checked and which ones to go over together.
+ *  Deliberately no percentage, target or grade: the app supports development, it does not rate players. */
+export function playChecks(rows) {
+  return { plays: rows.length, goOver: rows.filter(r => r.result !== 'won') };
 }
 
 /** The clip playing at time t (latest start wins). */

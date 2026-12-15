@@ -8,9 +8,9 @@ from pathlib import Path
 
 from django.db import transaction
 
-from backend.film import (BROWSER_PLAYABLE, DEFAULT_SKILLS, FILM_KINDS, FILM_STATUS, GRADE_RESULTS, MAX_UPLOAD, PLAYLIST_KINDS, SCALE,
-                          SENSITIVE_WORDS, TEACH_LIMIT, TONES, ConflictError, _is_iso, clean, clean_tags, grade_summary, parse_link,
-                          skill_trend, sniff_video, validate_objects, video_ext)
+from backend.film import (BROWSER_PLAYABLE, DEFAULT_SKILLS, FILM_KINDS, FILM_STATUS, GRADE_RESULTS, MAX_UPLOAD, PLAYLIST_KINDS,
+                          SENSITIVE_WORDS, TEACH_LIMIT, TONES, ConflictError, _is_iso, clean, clean_tags, parse_link,
+                          sniff_video, validate_objects, video_ext)
 from backend.notebook import now_iso, parse_data_url
 
 from .models import (Clip, DiagramPlayer, Film, FilmNote, FilmNotePlayer, FilmPack, FilmPlayer, FilmSummary, PlayDiagram, Playlist,
@@ -421,7 +421,7 @@ class FilmRoom:
         if player_id not in roster:
             raise ValueError('Choose a player from the roster.')
         if raw.get('result') not in GRADE_RESULTS:
-            raise ValueError('Grade is ✓ did the job, ✗ missed, or ✗* critical.')
+            raise ValueError('A play check is ✓ did the assignment, ✗ missed it, or ✗* missed it with a big result.')
         marks = {}
         for key in ('technique', 'effort'):
             value = raw.get(key)
@@ -472,15 +472,16 @@ class FilmRoom:
             by_player.setdefault(r['player_id'], []).append(r)
         written = {s.player_id: {'film_id': s.film_id, 'player_id': s.player_id, 'coaching_points': s.coaching_points, 'work_on': s.work_on,
                                  'summary': s.summary, 'updated_at': s.updated_at} for s in FilmSummary.objects.filter(film_id=film_id)}
-        return {p: {**grade_summary(g), 'written': written.get(p)} for p, g in by_player.items()} | \
-               {p: {**grade_summary([]), 'written': w} for p, w in written.items() if p not in by_player}
+        # Plays checked per player, never a percentage, target or grade (the app supports development, it does not rate players).
+        return {p: {'plays': len(g), 'written': written.get(p)} for p, g in by_player.items()} | \
+               {p: {'plays': 0, 'written': w} for p, w in written.items() if p not in by_player}
 
     def player_film_summary(self, player_id):
         rows = self.grades(player_id=player_id)
         films = {}
         for r in rows:
             films.setdefault(r['film_id'], []).append(r)
-        return {'overall': grade_summary(rows), 'films': {f: grade_summary(g) for f, g in films.items()}}
+        return {'overall': {'plays': len(rows)}, 'films': {f: {'plays': len(g)} for f, g in films.items()}}
 
     def save_written_summary(self, film_id, player_id, raw, roster):
         if player_id not in roster:
@@ -603,28 +604,28 @@ class FilmRoom:
         if player_id not in roster:
             raise KeyError('Player not found.')
         skill = clean(raw.get('skill'), 'Skill', 60, required=True)
-        score = raw.get('score')
-        if not isinstance(score, int) or isinstance(score, bool) or not 1 <= score <= 5:
-            raise ValueError('Score is 1 to 5.')
-        why = clean(raw.get('why'), 'Why', 500, required=True)
+        if raw.get('score') is not None:
+            raise ValueError('Skill checks are written observations: describe what you saw instead of a number.')
+        why = clean(raw.get('why'), 'What you saw', 500, required=True)
         kind = raw.get('source_kind') or 'practice'
         if kind not in ('film', 'meeting', 'practice', 'game'):
             raise ValueError('From is film, meeting, practice or game.')
         day = raw.get('check_date') or date.today().isoformat()
         date.fromisoformat(day)
-        SkillCheck.objects.create(player_id=player_id, skill=skill, score=score, why=why, source_kind=kind,
+        SkillCheck.objects.create(player_id=player_id, skill=skill, score=None, why=why, source_kind=kind,
                                   source_ref=clean(raw.get('source_ref'), 'From', 120), check_date=day, created_at=now_iso())
         return self.skill_checks(player_id)
 
     def skill_checks(self, player_id):
-        rows = [{'id': c.id, 'player_id': c.player_id, 'skill': c.skill, 'score': c.score, 'why': c.why, 'source_kind': c.source_kind,
+        # Older checks may still hold a 1-5 number in the database; it is kept (never silently deleted) but no longer sent.
+        rows = [{'id': c.id, 'player_id': c.player_id, 'skill': c.skill, 'why': c.why, 'source_kind': c.source_kind,
                  'source_ref': c.source_ref, 'check_date': c.check_date, 'created_at': c.created_at}
                 for c in SkillCheck.objects.filter(player_id=player_id).order_by('check_date', 'id')]
         skills = {}
         for r in rows:
             skills.setdefault(r['skill'], []).append(r)
-        return {'checks': rows, 'skills': {s: {'latest': c[-1], 'history': [{'date': x['check_date'], 'score': x['score']} for x in c],
-                                               **skill_trend([x['score'] for x in c])} for s, c in skills.items()}, 'scale': SCALE}
+        return {'checks': rows, 'skills': {s: {'latest': c[-1], 'count': len(c), 'history': [{'date': x['check_date'], 'why': x['why']} for x in c]}
+                                           for s, c in skills.items()}}
 
     def delete_skill_check(self, check_id):
         if not SkillCheck.objects.filter(id=check_id).delete()[0]:
@@ -657,7 +658,7 @@ class FilmRoom:
         items = {'clip_ids': clip_ids, 'good_clip_ids': good_ids, 'note_ids': note_ids, 'diagram_ids': diagram_ids, 'questions': questions, 'homework': homework}
         expires = (datetime.now() + timedelta(days=14)).replace(microsecond=0).isoformat()
         pack = FilmPack.objects.create(token=secrets.token_urlsafe(24), title=title, audience_kind=kind, audience_ref=ref, items=items,
-                                       include_scores=bool(raw.get('include_scores')), due_date=due, expires_at=expires, created_at=now_iso())
+                                       include_scores=False, due_date=due, expires_at=expires, created_at=now_iso())
         return self.get_pack(pack.id)
 
     @staticmethod
@@ -724,8 +725,6 @@ class FilmRoom:
                 'clips': [clip_view(all_clips[c]) for c in items['clip_ids'] if c in all_clips],
                 'good_plays': [clip_view(all_clips[c]) for c in items['good_clip_ids'] if c in all_clips],
                 'notes': safe_notes, 'diagrams': diagrams, 'questions': items['questions'], 'homework': items['homework']}
-        if pack['include_scores'] and pack['audience_kind'] == 'player':
-            view['film_grade'] = self.player_film_summary(pack['audience_ref'])['overall']
         return view
 
     def pack_watched(self, token):

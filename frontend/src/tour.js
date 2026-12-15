@@ -29,7 +29,7 @@ export const TOURS = {
   ],
   film: [
     { target: '[data-add-film]', title: 'Add video', text: 'Upload a file or paste a YouTube, Hudl, Vimeo or Google Drive link.' },
-    { target: '.film-right', fallback: '.film-grid', title: 'The panel on the right', text: 'Open a film: the right side holds Notes, Clips, Quick grade and Summary for that film.' },
+    { target: '.film-right', fallback: '.film-grid', title: 'The panel on the right', text: 'Open a film: the right side holds Notes, Clips, Play checks and Summary for that film.' },
     { target: '[data-note-form]', fallback: '.film-grid', title: 'Comments at a time', text: 'Pause and write a note. It keeps the video time, so ▶ jumps straight back to that moment.' },
     { target: '[data-homework]', fallback: '[data-film-tab="cutups"]', title: 'Clips become assignments', text: 'Mark a clip, then "Make homework" on a note. It goes to review and becomes the player\'s assignment once you approve it.' },
     { target: '[data-film-tab="packs"]', title: 'Film packs', text: 'Share a read-only page with chosen clips, notes and drawings for one player or room. You can turn the link off at any time.' },

@@ -114,9 +114,9 @@ def gather(meetings, film_notes, skill_checks, players, player_ids, today, skill
     for c in skill_checks:
         if wanted and c['player_id'] not in wanted:
             continue
-        records.append({'kind': 'skill_check', 'text': f"Skill check {c['skill']}: {c['score']}/5 ({c['why']})", 'who': names.get(c['player_id'], ''),
+        records.append({'kind': 'skill_check', 'text': f"Skill check {c['skill']}: {c['why']}", 'who': names.get(c['player_id'], ''),
                         'date': c['check_date'], 'meeting_title': 'Skill check', 'skill': c['skill'].lower(), 'due_date': None, 'completed': False,
-                        'player_ids': [c['player_id']], 'link': f"player:{c['player_id']}", 'score': c['score'], 'themes': [c['skill'].lower()]})
+                        'player_ids': [c['player_id']], 'link': f"player:{c['player_id']}", 'themes': [c['skill'].lower()]})  # written observation only, never a number
     # De-duplicate across sources (a film note and the homework made from it say the same thing).
     unique, keys = [], {}
     for r in sorted(records, key=lambda r: (r['kind'] != 'action', r['date'])):
@@ -166,7 +166,7 @@ def code_recommendations(records, players, player_ids, today, game=None, last_on
     # Recurring improvement themes (same tag/skill in 2+ records).
     themes = {}
     for r in records:
-        if r['kind'] in ('improvement', 'action') or (r['kind'] == 'skill_check' and r.get('score', 5) <= 2):
+        if r['kind'] in ('improvement', 'action'):
             for t in r.get('themes') or []:
                 themes.setdefault(t, []).append(r)
     for theme, rs in sorted(themes.items(), key=lambda kv: -len(kv[1]))[:2]:

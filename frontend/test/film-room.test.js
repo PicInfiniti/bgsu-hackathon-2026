@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mmss, parseTime, isTypingTarget, filmKey, linkInfo, gradeSummary, clipAt, gradeCursor, clipTitle, tagsFromText } from '../src/film-math.js';
+import { mmss, parseTime, isTypingTarget, filmKey, linkInfo, playChecks, clipAt, gradeCursor, clipTitle, tagsFromText } from '../src/film-math.js';
 import { toBoard, flipObjects, formation, FORMATIONS, boardSvg, objectSvg, TEMPLATES } from '../src/whiteboard.js';
 import { HistoryStack } from '../src/history-stack.js';
-import { sparkline } from '../src/player-film.js';
+import { skillHistory } from '../src/player-film.js';
 
 test('film keys are ignored while typing in a text box', () => {
   assert.equal(isTypingTarget({ tagName: 'TEXTAREA' }), true);
@@ -41,9 +41,11 @@ test('links: https only, YouTube/Vimeo play here, Hudl/Drive open out', () => {
   assert.equal(linkInfo('not a link').ok, false);
 });
 
-test('quick grade %, clip at a time and the grading cursor', () => {
-  assert.deepEqual(gradeSummary([{ result: 'won' }, { result: 'won' }, { result: 'won' }, { result: 'won' }, { result: 'critical' }]), { plays: 5, won: 4, critical: 1, percent: 80, label: 'On target' });
-  assert.equal(gradeSummary([{ result: 'lost' }]).label, 'Below target');
+test('play checks (no percentage), clip at a time and the checking cursor', () => {
+  const checked = playChecks([{ result: 'won' }, { result: 'won' }, { result: 'lost', reason: 'late read' }, { result: 'critical' }]);
+  assert.equal(checked.plays, 4);
+  assert.deepEqual(checked.goOver.map(r => r.result), ['lost', 'critical']);
+  assert.ok(!('percent' in checked) && !('label' in checked));   // never a percentage, target or grade
   const clips = [{ id: 1, start_s: 0, end_s: 5 }, { id: 2, start_s: 4, end_s: 9 }];
   assert.equal(clipAt(clips, 4.5).id, 2);
   assert.equal(clipAt(clips, 10), null);
@@ -96,8 +98,9 @@ test('drawings escape text and keep the shape + label meaning, not only color', 
   assert.deepEqual(Object.keys(TEMPLATES), ['play', 'field', 'frame', 'blank']);
 });
 
-test('skill check sparkline describes the scores for screen readers', () => {
-  const svg = sparkline([{ score: 2 }, { score: 3 }, { score: 4 }]);
-  assert.ok(svg.includes('Scores over time: 2, 3, 4'));
-  assert.equal(sparkline([]), '');
+test('skill checks are written observations, never numbers', () => {
+  const html = skillHistory({ latest: { why: 'Rounded the break on 2 of 4 slants', check_date: '2026-12-01' }, count: 2, history: [{ date: '2026-11-20', why: 'Late off the line' }, { date: '2026-12-01', why: 'Rounded the break on 2 of 4 slants' }] });
+  assert.match(html, /Rounded the break/);
+  assert.doesNotMatch(html, /\/5|score/i);
+  assert.equal(skillHistory(null), '');
 });

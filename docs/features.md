@@ -66,7 +66,7 @@ Nothing is marked as verified without one.
 | Roster: add, edit, mark inactive, copy to next season | Implemented, tested, browser-tested | dj: `test_roster.py`; e2e: `roster › adds a player` |
 | Player page: timeline, assignments, film, development | Implemented, tested | js: `player-directory.test.js` |
 | Meeting preparation brief (streamed) | Implemented, tested | dj: `test_streamed_preparation_brief_streams_through_django`; legacy: `test_preparation.py` |
-| Skill checks and "Who played?" game lists | Implemented, tested | dj: `test_film.py::test_drawings_skill_checks_and_packs`, `test_schedule.py::test_official_games_only_and_nothing_without_a_list` |
+| Skill checks as written observations (no 1–5 scores; older numbers are kept in the database but not shown) and "Who played?" game lists | Implemented, tested, browser-tested (`no-grades.spec.js`) | dj: `test_film.py::test_drawings_skill_checks_and_packs`, `test_schedule.py::test_official_games_only_and_nothing_without_a_list` |
 | Red/amber/green player status from code | Implemented, tested | js: `coach-dashboard.test.js`. Not a rating of the player: it shows only whether homework is open or late |
 
 ## Schedule
@@ -83,7 +83,7 @@ Nothing is marked as verified without one.
 | Feature | Status | Evidence |
 |---|---|---|
 | Film: video upload (streamed, range playback) or YouTube/Vimeo/Hudl/Drive link | Implemented, tested | dj: `test_video_upload_is_streamed_and_played_back_with_ranges`, `test_links_clips_notes_grades_playlists_and_summaries` |
-| Notes at a time, clips, quick grades, summaries, cut-ups and teach lists | Implemented, tested | dj: `test_links_clips_notes_grades_playlists_and_summaries`; js: `film-room.test.js` |
+| Notes at a time, clips, Play checks (✓ did the assignment / ✗ missed it, with what happened; no percentages, targets or grades), summaries, cut-ups and teach lists | Implemented, tested, browser-tested (`no-grades.spec.js`) | dj: `test_links_clips_notes_grades_playlists_and_summaries`; js: `film-room.test.js` |
 | Film packs (read-only link for a player, expires after 14 days) | Implemented, tested | dj: `test_drawings_skill_checks_and_packs` |
 | Share film and strategy boards with players | Implemented, tested, browser-tested | dj: `test_coach_only_and_shared_stream`, `test_only_shared_boards_reach_players`; e2e: `film and strategy sharing` |
 | Strategy boards and playboard drawing | Implemented, tested | dj: `test_boards.py`; js: `playboard.test.js`; legacy: `test_strategy.py` |
