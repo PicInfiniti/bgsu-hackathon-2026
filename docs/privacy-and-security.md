@@ -79,6 +79,14 @@ This is enforced **on the server**, not by hiding buttons:
 - Tests remove the Aivana and encryption keys from their environment, so a test run can't use a real key.
 - CI runs `pip-audit`, `npm audit` and a gitleaks secret scan on every push. On 2026-12-13 both audits reported 0 known
   vulnerabilities.
+- Before the public deployment on 2026-12-15: `pip-audit` (app requirements, and the onnx/onnxruntime used only to
+  build the speaker models) and `npm audit` reported 0 known vulnerabilities; `manage.py check --deploy` with the
+  demo settings warned only about HSTS subdomains/preload, which are left off on purpose (the site lives on a shared
+  onrender.com address); a pattern scan of the whole public-demo history found only test placeholders, no keys.
+- Licences of what the online demo serves: onnxruntime-web MIT, Silero VAD MIT, CAM++ apache-2.0 on its model card
+  (trained on VoxCeleb, which is CC BY 4.0 "for research purposes"; see
+  [diarization-evaluation.md](diarization-evaluation.md)). Python packages are permissive; psycopg (LGPL) is only used
+  with PostgreSQL.
 - Code audit results: [AUDIT.md](AUDIT.md).
 
 ## Not covered
