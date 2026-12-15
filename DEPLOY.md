@@ -18,6 +18,9 @@ This puts a **public demo** of the Django version online, so anyone with the lin
   puts it back. Copies unused for 2 hours are deleted, at most 40 exist at once (the next visitor is asked to try
   again in a few minutes), and all of them go at every reset. Live chat updates come by polling every 5 seconds
   instead of a WebSocket, because the copies share user numbers.
+- **Speaker grouping works in the visitor's browser.** The Docker build downloads the free models (about 20 MB to
+  the visitor, once; browsers keep them for 30 days). The server never receives audio. Render Free includes limited
+  bandwidth each month; if it runs out, Render suspends the demo until the next month instead of billing.
 - **Calls are off.** Voice and video calls across the internet need a TURN relay server, which the free demo doesn't
   have, so the call buttons are hidden.
 - A banner and the sign-in page say "Demo with made-up data", with the team picInfiniti credit.

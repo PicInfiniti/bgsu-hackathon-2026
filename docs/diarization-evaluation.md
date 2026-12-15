@@ -156,8 +156,9 @@ right number of groups each time; no request left the site; saved lines carry no
 - **Overlapping speech** keeps only one speaker per moment.
 - **Settings** (threshold 0.45, 6% minimum share) were tuned on synthetic voices. On real voices they may need a
   "fewer / more speakers" control.
-- **Licence:** the CAM++ model card says apache-2.0, but it was trained on VoxCeleb ("for research purposes"). Decide
-  before any public deployment; the models are not committed and the online demo does not include them.
+- **Licence:** the CAM++ model card says apache-2.0, but it was trained on VoxCeleb ("for research purposes"). The
+  project owner decided on 2026-12-15 to include it in the online demo. The models are not committed to the
+  repository: the Docker build downloads them from their original sources and checks their SHA-256 sums.
 
 ## Files
 

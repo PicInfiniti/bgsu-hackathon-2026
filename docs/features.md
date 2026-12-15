@@ -131,7 +131,7 @@ Nothing is marked as verified without one.
 ## Planned (not built)
 
 These are in `docs/roadmap.md`, in priority order:
-1. Speaker grouping from one microphone: test with consenting volunteers (docs/volunteer-voice-test.md); decide the CAM++ model licence before any public deployment
+1. Speaker grouping from one microphone: test with consenting volunteers (docs/volunteer-voice-test.md); a "fewer / more speakers" control if real voices need it
 2. A needs-a-follow-up dashboard
 3. Stop homework from also appearing as feedback (the main cause of the confidence miscalibration)
 4. Fixed categories plus free tags
