@@ -181,4 +181,15 @@ Team picInfiniti, 2026 BGSU ACM/ACM-W Hackathon:
 
 Thanks to the hackathon organizers and to Aivana for API access.
 
-This project has no license file yet; all rights are reserved by the authors.
+## License and contact
+
+**All rights reserved.** Copyright (c) 2026 Salma Hasannejad and Mohammad Javad Moghaddas Mehr (team picInfiniti).
+The code is published to be read and the online demo is free to use, but copying, redistributing, modifying, or
+building derivative or commercial products from it needs written permission. See [LICENSE](LICENSE). Third-party
+components keep their own licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+For licensing permissions, commercial use, collaboration and project inquiries, contact **Salma Hasannejad**:
+
+- Email: salmahasannejad70@gmail.com
+- GitHub: [FlowerSalma](https://github.com/FlowerSalma)
+- LinkedIn: [salma-hasannejad](https://www.linkedin.com/in/salma-hasannejad)

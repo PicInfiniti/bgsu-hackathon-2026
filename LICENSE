@@ -1,0 +1,25 @@
+Falcon Follow-up
+Copyright (c) 2026 Salma Hasannejad and Mohammad Javad Moghaddas Mehr (team picInfiniti).
+All rights reserved.
+
+The source code, documentation and made-up sample data in this repository are published so they can be read and
+the online demo can be tried. No licence is granted to copy, modify, redistribute, publish, sublicense or sell this
+code or any part of it, or to build derivative or commercial products from it, without prior written permission.
+
+Using the public online demo is free.
+
+Licensing permissions, commercial use, collaboration and other project inquiries:
+  Salma Hasannejad
+  Email:    salmahasannejad70@gmail.com
+  GitHub:   https://github.com/FlowerSalma
+  LinkedIn: https://www.linkedin.com/in/salma-hasannejad
+
+Not covered by this notice. These keep their own owners and licences (see THIRD_PARTY_NOTICES.md):
+- Third-party software the app uses: the Python packages in backend_django/requirements*.txt, the development tools
+  in frontend/package.json, and ONNX Runtime Web (MIT), Silero VAD (MIT) and the WeSpeaker CAM++ model (CC BY 4.0),
+  which the build downloads for speaker grouping.
+- frontend/public/assets/bgsu-falcon.png: Bowling Green State University's athletics mark, a BGSU trademark, used in
+  the local hackathon build only and left out of the online demo.
+- frontend/public/assets/login-stadium-photo.jpg: source not recorded; left out of the online demo.
+- The Aivana name and API, which belong to their owner.
+- Materials from the 2026 BGSU ACM/ACM-W Hackathon organizers, which are not included in this repository.
