@@ -5,6 +5,13 @@ on `main`.
 
 ## Unreleased: consolidation (December 2026)
 
+- **Speaker grouping in the Voice tab (Experimental, opt-in, on the coach's device).** The page records the
+  microphone locally, groups voices in a Web Worker (Silero VAD + CAM++ with onnxruntime-web), and gives each dictated
+  line a "Speaker N" group that the coach names. Consent is asked for every recording; no audio or voice data is
+  uploaded or stored. Models are set up with `scripts/get_speaker_models.py` (free, pinned SHA-256, not committed,
+  kept out of the Docker image). Tested on synthetic voices only: Edge browser test 30/30, 26/30 and 22/24 lines in
+  the right group. Volunteer test kit: `docs/volunteer-voice-test.md`, `scripts/score_voice_groups.py`.
+
 Focus: make what exists reliable, tested and documented. No large new features.
 
 **Added**

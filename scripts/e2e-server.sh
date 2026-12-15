@@ -15,6 +15,7 @@ export COACH_ENV_FILE="$WORK/no.env"          # never reads backend/.env, so no 
 export FRONTEND_DIST="$ROOT/frontend/dist"
 export CSRF_TRUSTED_ORIGINS="http://127.0.0.1:$PORT"
 export DATA_ENCRYPTION_KEY="$("$PY" -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+echo "Throw-away database and files: $WORK (delete this folder when you are done)"
 cd "$ROOT/backend_django"
 "$PY" manage.py migrate --noinput -v0
 exec "$PY" -m daphne -b 127.0.0.1 -p "$PORT" falcon.asgi:application
