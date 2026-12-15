@@ -95,7 +95,7 @@ speech-to-text missing words). Only these numbers go into the docs.
 ## What would count as good enough
 
 There is no fixed bar yet. As a starting point: the right number of groups in clean parts, and at least 80% of lines
-in the right group (the synthetic tests gave 83% to 100%) (see the browser check in
+in the right group (the synthetic tests gave 83% to 100%; see the browser check in
 [testing.md](testing.md)). Results well below that mean the option should stay Experimental or the settings
 (threshold 0.45) need a "fewer / more speakers" control.
 
