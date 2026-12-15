@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { headerMeta, playerFacts, playerRecords, strengthsAndWorkOns, recentActivity, goalsAndAgreements, overviewParts, TABS } from '../src/player-page.js';
 import { notebookRows, viewCounts, DELETE_FOLDER_TEXT, SMART_VIEWS } from '../src/notebook-views.js';
-import { supportMailto, SUPPORT_TO, SUPPORT_SUBJECT, SUPPORT_BODY, QA } from '../src/help-page.js';
+import { supportMailto, supportList, SUPPORT_TO, SUPPORT_SUBJECT, SUPPORT_BODY, QA } from '../src/help-page.js';
 import { step, shouldStart, TOURS } from '../src/tour.js';
 import { checkPlayer, applyRoster, roomFor } from '../src/roster-store.js';
 import { playedChoices } from '../src/game-played.js';
@@ -78,7 +78,9 @@ test('folders: smart views are computed, folder filter and search combine, searc
 test('support email: fixed recipients and subject, blank template, never app data', () => {
   const link = supportMailto();
   assert.ok(link.startsWith(`mailto:${SUPPORT_TO.join(',')}?subject=`));
-  assert.deepEqual(SUPPORT_TO, ['salmah@bgsu.edu', 'moghadm@bgsu.edu']);
+  assert.deepEqual(SUPPORT_TO, []);   // no address in the source; set VITE_SUPPORT_EMAIL at build time
+  assert.deepEqual(supportList(' team@example.org, not-an-address ,b@example.org', false), ['team@example.org', 'b@example.org']);
+  assert.deepEqual(supportList('team@example.org', true), []);   // never in the public demo
   assert.equal(decodeURIComponent(link.split('subject=')[1].split('&')[0]), SUPPORT_SUBJECT);
   const body = decodeURIComponent(link.split('body=')[1]);
   for (const words of ['Page', 'step by step', 'expected', 'happened instead']) assert.ok(body.includes(words), words);

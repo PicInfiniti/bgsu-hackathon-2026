@@ -3,7 +3,7 @@
 [Back to README](../README.md)
 
 Falcon Follow-up started at the **2026 BGSU ACM/ACM-W Hackathon** (November 20–21, 2026), Project A: Coach Meeting
-Tracker. The brief and the Aivana API guide are in [`sources/`](../sources/).
+Tracker. The organizers' brief and Aivana API guide were given to participants and are not republished here.
 
 ## The brief, in short
 
@@ -33,7 +33,7 @@ On the same saved Aivana answers, both versions produce exactly the same extract
 
 ## Original materials
 
-- Organizer brief and API guide: `sources/2026_BGSU_Hackathon_Project_Briefs.pdf`, `sources/2026_BGSU_Hackathon_Aivana_API_Guide.pdf`
+- Organizer brief and API guide: given to participants by the organizers (not republished in this repository)
 - Practice data: `data/synthetic/` (made-up players and meetings written by the team)
 - Saved Aivana run used for accuracy numbers: `docs/benchmarks/football-v2-r4-2026-11-21.json`
 - Earlier QA notes from the hackathon weekend: `docs/history/qa-2026-11-20.md`, `docs/history/qa-2026-11-21.md`

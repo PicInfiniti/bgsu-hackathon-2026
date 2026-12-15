@@ -4,8 +4,12 @@ const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 
 import { DEMO } from './demo-mode.js';
 
-// No support addresses in the public online demo.
-export const SUPPORT_TO = DEMO ? [] : ['salmah@bgsu.edu', 'moghadm@bgsu.edu'];
+// Support address(es) come from the build (VITE_SUPPORT_EMAIL, comma-separated), so no personal address is kept
+// in the source. Not set, or the public online demo: the Contact support card is not shown.
+export function supportList(value, demo = DEMO) {
+  return demo ? [] : String(value || '').split(',').map(s => s.trim()).filter(s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s));
+}
+export const SUPPORT_TO = supportList(import.meta.env?.VITE_SUPPORT_EMAIL);
 export const SUPPORT_SUBJECT = 'Falcon Follow-up Support Request';
 export const SUPPORT_BODY = [
   'Hi,', '',
@@ -50,7 +54,7 @@ export function renderHelp(root, { replayTour }) {
         <button type="button" class="secondary compact" data-replay-tour="coach">Replay welcome tour</button>
         <button type="button" class="secondary compact" data-replay-tour="film">Replay Film room tour</button>
         <button type="button" class="secondary compact" data-replay-tour="playboard">Replay Playboard tour</button></section>
-      ${DEMO ? '' : `<section class="panel settings-card"><h3>Contact support</h3><p class="muted">Opens your email app with a short form: the page, the steps, and what you expected compared with what happened. Nothing from your notebook is added. Please don't paste notes or player names.</p>
+      ${!SUPPORT_TO.length ? '' : `<section class="panel settings-card"><h3>Contact support</h3><p class="muted">Opens your email app with a short form: the page, the steps, and what you expected compared with what happened. Nothing from your notebook is added. Please don't paste notes or player names.</p>
         <a class="primary compact support-link" href="${supportMailto()}">Email support</a><p class="muted small">To: ${SUPPORT_TO.map(esc).join(', ')}</p></section>`}
     </aside>
   </div>`;
