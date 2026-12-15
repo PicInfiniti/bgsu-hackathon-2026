@@ -7,6 +7,7 @@ import './strategy.scss';
 import { initializeStrategy } from './strategy.js';
 import demo from '../../data/demo.json';
 import { workspaceMode } from './access.js';
+import { DEMO as ONLINE_DEMO, DEMO_AI_LABEL } from './demo-mode.js';
 import { loadSharedNotebook } from './shared-notebook.js';
 import { formatBrief } from './brief-format.js';
 import { summarizePlayers, filterPlayers } from './player-directory.js';
@@ -50,7 +51,7 @@ let showInactive = false, playerTab = 'overview', playerDev = null, playerGame =
 const escape = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone = (x) => structuredClone(x);
 let meetings = [];
-let mode = workspaceMode(window.location.search), view = 'desk', draft = [], origin = 'demo', selectedPlayer = 'p01', busy = false, connected = false, prepSource = null, prepRevision = 0, prepPlayer = null, prepSelectedSources = null;
+let mode = ONLINE_DEMO ? 'demo' : workspaceMode(window.location.search), view = 'desk', draft = [], origin = 'demo', selectedPlayer = 'p01', busy = false, connected = false, prepSource = null, prepRevision = 0, prepPlayer = null, prepSelectedSources = null;
 let current = clone(demo.samples[0]);
 let playerDetailOpen = false, playerUnitFilter = 'all';
 let extractionId = null, extractionWarnings = [], highlightedDraft = 0;
@@ -97,7 +98,7 @@ document.querySelector('#app').innerHTML = `
     </nav>
   </aside>
   <div class="shell">
-    <header class="topbar"><div><h1 id="page-title">Home</h1><p id="page-date"></p></div><div class="header-actions"><label class="mode-control">Mode <select id="mode"><option value="demo">Demo · no AI calls</option><option value="live">Live · Aivana</option></select></label><button class="secondary new-note-button" id="new-note" type="button">${icon('plus')} New note</button><button class="ask-button" id="open-ask" data-open-ask type="button" aria-label="Ask Aivana">✦ Ask Aivana</button><span class="ai-status-slot" id="ai-status" aria-live="polite"></span><button class="bell-button" id="bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="bell-count" hidden></span></button><button type="button" class="profile-link profile-button" id="profile-button" aria-haspopup="menu" aria-label="Profile">${icon('user')}</button></div></header>
+    <header class="topbar"><div><h1 id="page-title">Home</h1><p id="page-date"></p></div><div class="header-actions"><label class="mode-control"${ONLINE_DEMO ? ` title="${DEMO_AI_LABEL}"` : ''}>Mode <select id="mode"${ONLINE_DEMO ? ' disabled' : ''}><option value="demo">${ONLINE_DEMO ? 'Prepared results · no live AI' : 'Demo · no AI calls'}</option>${ONLINE_DEMO ? '' : '<option value="live">Live · Aivana</option>'}</select></label><button class="secondary new-note-button" id="new-note" type="button">${icon('plus')} New note</button><button class="ask-button" id="open-ask" data-open-ask type="button" aria-label="Ask Aivana">✦ Ask Aivana</button><span class="ai-status-slot" id="ai-status" aria-live="polite"></span><button class="bell-button" id="bell" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Notifications"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="bell-count" hidden></span></button><button type="button" class="profile-link profile-button" id="profile-button" aria-haspopup="menu" aria-label="Profile">${icon('user')}</button></div></header>
     <div id="status-toast" class="status-toast" role="status" aria-live="polite" hidden><span id="status-toast-text"></span><button class="icon-button" id="close-status-toast" aria-label="Dismiss notification">×</button></div>
     <main>
       <div id="message" role="status" aria-live="polite" hidden></div>
@@ -375,7 +376,7 @@ $('#player-unit-tabs').addEventListener('click', e => {
 });
 
 function render() {
-  $('#assistant-mode-note').textContent = mode === 'demo' ? 'Demo shows matching saved notes. Switch to Live for an Aivana answer.' : 'Live · Aivana answers from matching notes. Questions are not saved.';
+  $('#assistant-mode-note').textContent = ONLINE_DEMO ? DEMO_AI_LABEL : mode === 'demo' ? 'Demo shows matching saved notes. Switch to Live for an Aivana answer.' : 'Live · Aivana answers from matching notes. Questions are not saved.';
   $('#assistant-send').disabled = assistantPending || !connected;
   const all = items(), actions = all.filter(i => i.kind === 'action'), open = actions.filter(i => !i.completed);
   const lateCount = open.filter(overdue).length;
@@ -484,7 +485,7 @@ $('#meeting-form').addEventListener('submit', async e => {
     extractionId = result.extraction_id; extractionWarnings = result.warnings || []; highlightedDraft = 0;
     renderReview(); notify(draft.length ? 'Check every item before saving.' : 'No homework found. Change the note and try again.');
   } catch (error) { notify(error.message, true); }
-  finally { busy = false; $('#meeting-form').querySelectorAll('input,select,textarea').forEach(el => el.disabled = false); $('#sample').disabled = false; $('#mode').disabled = false; $('#extract').disabled = false; render(); }
+  finally { busy = false; $('#meeting-form').querySelectorAll('input,select,textarea').forEach(el => el.disabled = false); $('#sample').disabled = false; $('#mode').disabled = ONLINE_DEMO; $('#extract').disabled = false; render(); }
 });
 $('#review').addEventListener('click', e => {
   // The coach tags a line with a program standard; it is saved only when the review is approved.
@@ -698,7 +699,7 @@ $('#assistant-form').addEventListener('submit', async e => {
   } finally {
     assistantPending = false; $('#assistant-answer').setAttribute('aria-busy','false');
     document.querySelectorAll('#assistant input, #assistant select, #assistant textarea, #assistant button').forEach(el => el.disabled = false);
-    $('#mode').disabled = busy; $('#assistant-send').disabled = !connected;
+    $('#mode').disabled = busy || ONLINE_DEMO; $('#assistant-send').disabled = !connected;
   }
 });
 // ---------------- Home, Schedule, Ask Aivana, bell ----------------
@@ -913,6 +914,6 @@ async function initializeNotebook() {
     // Whether AI is available is shown by the AI status chip in the header (Private mode, no key, out of tokens).
     notify(result.migrationError || 'Notebook ready.', Boolean(result.migrationError));
   } catch (error) { notify(error.message, true); }
-  finally { busy = false; $('#mode').disabled = false; render(); }
+  finally { busy = false; $('#mode').disabled = ONLINE_DEMO; render(); }
 }
 initializeNotebook();

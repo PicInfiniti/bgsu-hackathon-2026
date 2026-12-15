@@ -5,6 +5,10 @@ on `main`.
 
 ## Unreleased: consolidation (December 2026)
 
+- **Online demo: prepared AI results only, and speaker-model credits.** The demo's Mode is fixed to "Prepared results ·
+  no live AI", and the banner says so. CAM++ is credited under CC BY 4.0 (checked against WeSpeaker's and VoxCeleb's
+  licence pages) in `/speaker-models/NOTICE.txt`, the Voice tab and `THIRD_PARTY_NOTICES.md`.
+
 - **Online demo: a private copy per visitor.** "View as coach" / "View as player" now gives each browser its own
   copy of the made-up team (a small SQLite file), so visitors never see each other's changes. "Reset my demo" in the
   banner restores it. At most 40 copies, each deleted after 2 hours unused and at every reset; chat polls instead of

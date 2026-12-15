@@ -113,13 +113,14 @@ Per scenario (Edge, fp32, held-out set), DER:
 | onnxruntime-web 1.22.0 | MIT | its package.json |
 | sherpa-onnx (only used for comparison, not needed in the final pipeline) | Apache-2.0 | pip metadata, project docs |
 | pyannote segmentation 3.0 (built-in pipeline only, not needed) | MIT (CNRS) | LICENSE file in the download |
-| CAM++ (WeSpeaker, VoxCeleb) | Hugging Face tag: Apache-2.0. WeSpeaker docs: follows VoxCeleb, CC BY 4.0. VoxCeleb (KAIST page): CC BY 4.0 **"for research purposes"**; Oxford pages: CC BY-SA 4.0 for metadata | Web pages, 2026-12-15. **Unclear for a public demo**: needs a decision, or another speaker model, before it ships |
+| CAM++ (WeSpeaker, VoxCeleb) | Hugging Face tag: Apache-2.0. WeSpeaker docs: follows VoxCeleb, CC BY 4.0. VoxCeleb (KAIST page): CC BY 4.0 **"for research purposes"**; Oxford pages: CC BY-SA 4.0 for metadata | Web pages, 2026-12-15. Re-checked the same day: WeSpeaker's pretrained-model page says its VoxCeleb models follow CC BY 4.0; the VoxCeleb licence text (mm.kaist.ac.kr/datasets/voxceleb/files/license.txt) is CC BY 4.0 with no research-only or non-commercial clause; the KAIST page's "for research purposes" wording and the apache-2.0 tag are the only differences. Used under CC BY 4.0 with attribution, the stricter reading |
 | TitaNet-small (NVIDIA) | **not confirmed** (its page returned 401) | not used |
 | 3D-Speaker ERes2Net (inside the sherpa bundle) | code Apache-2.0; weights **not confirmed** | not used |
 | Silero VAD v4 | MIT (silero-vad LICENSE file; keep the notice) | Read 2026-12-15. The README badge's alt text says CC BY-NC, but the badge itself and the LICENSE file say MIT |
 
-Before shipping: decide on CAM++ (VoxCeleb's "research purposes" wording), and credit Silero VAD (MIT) and the
-speaker model, including the int8 change I made to it.
+Credits shipped with the models (`/speaker-models/NOTICE.txt`, linked from the Voice tab): ONNX Runtime Web (MIT),
+Silero VAD (MIT), and CAM++ from WeSpeaker under CC BY 4.0 with the int8 change noted, citing the WeSpeaker and CAM++
+papers and the two VoxCeleb papers the licence text asks for.
 
 ## What this means for the app
 
@@ -156,8 +157,8 @@ right number of groups each time; no request left the site; saved lines carry no
 - **Overlapping speech** keeps only one speaker per moment.
 - **Settings** (threshold 0.45, 6% minimum share) were tuned on synthetic voices. On real voices they may need a
   "fewer / more speakers" control.
-- **Licence:** the CAM++ model card says apache-2.0, but it was trained on VoxCeleb ("for research purposes"). The
-  project owner decided on 2026-12-15 to include it in the online demo. The models are not committed to the
+- **Licence:** CAM++ is used under CC BY 4.0 with attribution (see Licences above); the project owner decided on
+  2026-12-15 to include it in the online demo after that check. The models are not committed to the
   repository: the Docker build downloads them from their original sources and checks their SHA-256 sums.
 
 ## Files

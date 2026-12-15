@@ -13,3 +13,9 @@ test('demo sign-in and "Reset my demo" call the server and pass on its message w
   await assert.rejects(resetMyDemo(reply(401, {})), /could not be reset/);
   assert.match(DEMO_BANNER, /made-up data/);
 });
+
+test('the online demo says its AI results are prepared, not live', async () => {
+  const { DEMO_AI_LABEL } = await import('../src/demo-mode.js');
+  assert.match(DEMO_BANNER, /prepared examples, not live AI/);
+  assert.match(DEMO_AI_LABEL, /No live AI/);
+});

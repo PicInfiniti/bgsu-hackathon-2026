@@ -1,7 +1,9 @@
 // The public online demo is built with VITE_DEMO_MODE=1 (see Dockerfile). The server enforces every demo rule;
 // this only changes what the page shows: demo buttons, the banner, no calls, no support emails, no university logo.
 export const DEMO = import.meta.env?.VITE_DEMO_MODE === '1';
-export const DEMO_BANNER = 'Demo with made-up data · nothing here is real · your changes are seen only in this browser';
+export const DEMO_BANNER = 'Demo with made-up data · AI results are prepared examples, not live AI · your changes stay in this browser';
+// Online demo: no live AI. "Find homework", recaps, Ask and briefs show prepared examples or results made by code.
+export const DEMO_AI_LABEL = 'Online demo: AI results are prepared examples or made by code. No live AI is used.';
 export const DEMO_CREDIT = 'Made by team picInfiniti (Salma Hasannejad and Mohammad Javad Moghaddas Mehr) for the 2026 BGSU ACM/ACM-W Hackathon. Student project, not an official BGSU product. Demo uses made-up data.';
 // Optional: put a logo you have permission to use (e.g. the hackathon or ACM chapter logo) at
 // frontend/public/assets/event-logo.png. It shows on the demo sign-in page only when the file exists.

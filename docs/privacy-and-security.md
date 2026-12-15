@@ -83,9 +83,8 @@ This is enforced **on the server**, not by hiding buttons:
   build the speaker models) and `npm audit` reported 0 known vulnerabilities; `manage.py check --deploy` with the
   demo settings warned only about HSTS subdomains/preload, which are left off on purpose (the site lives on a shared
   onrender.com address); a pattern scan of the whole public-demo history found only test placeholders, no keys.
-- Licences of what the online demo serves: onnxruntime-web MIT, Silero VAD MIT, CAM++ apache-2.0 on its model card
-  (trained on VoxCeleb, which is CC BY 4.0 "for research purposes"; see
-  [diarization-evaluation.md](diarization-evaluation.md)). Python packages are permissive; psycopg (LGPL) is only used
+- Licences of what the online demo serves: onnxruntime-web MIT, Silero VAD MIT, CAM++ under CC BY 4.0 with attribution
+  (WeSpeaker's VoxCeleb models follow the dataset's licence; see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)). Python packages are permissive; psycopg (LGPL) is only used
   with PostgreSQL.
 - Code audit results: [AUDIT.md](AUDIT.md).
 

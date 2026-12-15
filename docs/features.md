@@ -126,6 +126,7 @@ Nothing is marked as verified without one.
 | Accessibility: no WCAG 2.1 A/AA problems found by axe-core on the sign-in page, every coach view and every player page | Implemented, browser-tested | e2e: `accessibility.spec.js` (fails on serious or critical; on 2026-12-14 none of any level). Not tested with a screen reader |
 | Phone layout: no page scrolls sideways at 390 px | Implemented, browser-tested | e2e: `phone-layout.spec.js` (every coach and player page). Checked by hand 2026-12-13 at 360, 390 and 768 px |
 | Online demo (`DEMO_MODE=1`): made-up data reset nightly, no uploads, no deleting, no sign-ups, Private mode forced on, calls off | Implemented, tested | dj: `test_demo.py`. Checked by hand 2026-12-13 on a local demo-mode server |
+| Online demo: AI features show prepared examples or code-made results, labelled "Prepared results · no live AI"; no live AI or tokens | Implemented, tested | js: `demo-mode.test.js`; dj: `test_demo.py`, `test_ai_hard_limits.py` |
 | Online demo: a private copy per visitor, "Reset my demo", copies capped (40) and deleted after 2 hours unused; chat polls instead of a WebSocket | Implemented, tested (locally; not yet deployed) | dj: `test_demo_sandboxes.py`; js: `demo-mode.test.js`. Checked 2026-12-15 in Edge with two visitors on a local demo-mode server |
 
 ## Planned (not built)
