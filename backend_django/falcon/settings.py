@@ -160,6 +160,16 @@ STORAGES = {'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'
 WHITENOISE_ROOT = FRONTEND_DIST if FRONTEND_DIST.is_dir() else None
 WHITENOISE_MAX_AGE = 3600
 
+
+def _long_cache_for_speaker_models(headers, path, url):
+    """The speaker-grouping models never change under the same name: browsers keep them for 30 days, so a returning
+    visitor does not download them again (and the free plan's bandwidth is spared). The manifest stays short."""
+    if url.startswith('/speaker-models/') and not url.endswith('manifest.json'):
+        headers['Cache-Control'] = 'public, max-age=2592000, immutable'
+
+
+WHITENOISE_ADD_HEADERS_FUNCTION = _long_cache_for_speaker_models
+
 # Messages and secrets never go to the logs.
 LOGGING = {'version': 1, 'disable_existing_loggers': False, 'handlers': {'console': {'class': 'logging.StreamHandler'}},
            'loggers': {'django.request': {'handlers': ['console'], 'level': 'ERROR'}, 'axes': {'handlers': ['console'], 'level': 'WARNING'}}}
