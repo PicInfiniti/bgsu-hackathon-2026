@@ -904,14 +904,14 @@ if (editor.restoreDraft()) notify('Your unsaved draft is back.');
 loadSample('individual'); $('#mode').value = mode; render(); switchView('desk');
 async function initializeNotebook() {
   busy = true; $('#mode').disabled = true; render();
-  notify('Loading the shared SQLite notebook…');
+  notify('Loading your notebook…');
   try {
     let storage;
     try { storage = window.localStorage; } catch { /* SQLite works without browser storage. */ }
     const result = await loadSharedNotebook(api, storage);
     meetings = result.meetings; connected = true; refreshHomeData();
-    const missingKey = mode === 'live' && !result.status.aivana_configured;
-    notify(result.migrationError || (missingKey ? 'Notebook loaded. Configure backend/.env before live extraction; Demo needs no Aivana key.' : 'Notebook connected. Demo and Live share the same saved records.'), Boolean(result.migrationError || missingKey));
+    // Whether AI is available is shown by the AI status chip in the header (Private mode, no key, out of tokens).
+    notify(result.migrationError || 'Notebook ready.', Boolean(result.migrationError));
   } catch (error) { notify(error.message, true); }
   finally { busy = false; $('#mode').disabled = false; render(); }
 }

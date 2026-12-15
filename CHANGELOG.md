@@ -35,6 +35,11 @@ Focus: make what exists reliable, tested and documented. No large new features.
 - Find homework with Private mode on now falls back to code-only drafts instead of an error.
 - Quick page switches in the player app could show the wrong page.
 - Unused code left from the FastAPI-to-Django move was removed.
+- The coach home no longer shows an old red "Configure backend/.env" notice. Whether AI is available is shown in the header.
+
+**Docs**
+- Screenshots of the demo (desktop and phone, made-up data) in `docs/screenshots/`, with the script that makes them.
+- A 3 to 5 minute demo video plan in `docs/demo-video-plan.md`.
 
 ## Earlier in December 2026
 

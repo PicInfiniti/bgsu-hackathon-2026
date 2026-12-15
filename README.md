@@ -29,6 +29,10 @@ asked to watch which film, who needs work on what, and who was praised. Notes en
    work done after talking it over, and gets a preparation brief before the next meeting.
 
 Around that core: a notebook, a team schedule, a film room, strategy boards, team chat, and a player portal.
+
+![Reviewing drafts next to the note they came from (made-up demo data)](docs/screenshots/desktop-03-review-drafts.png)
+
+More pictures, desktop and phone: [docs/screenshots](docs/screenshots/README.md).
 Full list, with the test behind each line: [docs/features.md](docs/features.md).
 
 ## What works today
@@ -163,6 +167,8 @@ Steps: [DEPLOY.md](DEPLOY.md).
 | [roadmap.md](docs/roadmap.md) | Planned work, in priority order |
 | [hackathon.md](docs/hackathon.md) | The hackathon brief, levels and the original build |
 | [AUDIT.md](docs/AUDIT.md) | Code audit results |
+| [screenshots/](docs/screenshots/README.md) | Desktop and phone pictures from the demo |
+| [demo-video-plan.md](docs/demo-video-plan.md) | 3 to 5 minute demo script |
 
 Also: [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md).
 
