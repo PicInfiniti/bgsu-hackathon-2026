@@ -65,7 +65,7 @@ npx playwright test e2e/speaker-grouping.spec.js
 ```
 
 Results on 2026-12-15 (Edge, held-out synthetic meetings): three clean voices 30/30 lines in the right group; three
-voices with interruptions 26/30; two similar men's voices 22/24. The right number of groups each time.
+voices with interruptions 25–26/30 (it varies a little between runs, because the audio plays in real time); two similar men's voices 22/24. The right number of groups each time.
 
 ## Extraction benchmark
 

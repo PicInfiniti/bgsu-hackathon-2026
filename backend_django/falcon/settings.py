@@ -39,6 +39,11 @@ DEMO_MODE = os.environ.get('DEMO_MODE') == '1'
 AI_HARD_LIMIT_TOKENS = int(os.environ['AI_HARD_LIMIT_TOKENS']) if os.environ.get('AI_HARD_LIMIT_TOKENS') else None
 AI_DAILY_LIMIT_TOKENS = int(os.environ['AI_DAILY_LIMIT_TOKENS']) if os.environ.get('AI_DAILY_LIMIT_TOKENS') else None
 DEMO_AI_ALLOWED = os.environ.get('DEMO_AI_ALLOWED') == '1'
+# Online demo: every visitor gets a private copy of the made-up team (accounts/sandbox.py). SQLite only.
+DEMO_SANDBOXES = os.environ.get('DEMO_SANDBOXES', '1') == '1'
+DEMO_SANDBOX_DIR = os.environ.get('DEMO_SANDBOX_DIR') or str(BASE_DIR / 'demo-sandboxes')
+DEMO_SANDBOX_MAX = int(os.environ.get('DEMO_SANDBOX_MAX', '40'))              # about 0.7 MB each
+DEMO_SANDBOX_IDLE_MINUTES = int(os.environ.get('DEMO_SANDBOX_IDLE_MINUTES', '120'))
 DEMO_RESET_HOUR_UTC = int(os.environ.get('DEMO_RESET_HOUR_UTC', '8'))   # 08:00 UTC = 3 am US Eastern
 # The built page (npm run build) served by Django from the same address, so the app needs only one server.
 FRONTEND_DIST = Path(os.environ.get('FRONTEND_DIST') or (REPO_DIR / 'frontend' / 'dist'))
@@ -68,6 +73,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'falcon.health.HealthzMiddleware',          # /healthz for the host's health check (before the host/HTTPS checks)
+    'accounts.sandbox.SandboxMiddleware',       # online demo only: each visitor's own copy (before sessions)
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',

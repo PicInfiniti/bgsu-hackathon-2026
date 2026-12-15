@@ -5,6 +5,7 @@
 - Private mode is forced on and no Aivana key is set on the server, so no AI call can be made.
 - Uploads, deleting, invites, sign-ups and account changes are refused, so visitors can look around and try
   things that are undone at the next reset, but cannot put files or real data on the server.
+- Each visitor works on a private copy of the made-up team (sandbox.py), with "Reset my demo".
 - Voice and video calls are off: across the internet they need a TURN relay server, which the free demo does not have.
 """
 import json

@@ -23,6 +23,11 @@ def origin_allowed(origin, host):
 
 class ChatConsumer(AsyncWebsocketConsumer):
     async def connect(self):
+        from accounts import sandbox
+        if sandbox.enabled():
+            # Visitors' copies share user ids, so live pushes could cross between them: the page polls instead.
+            await self.close(code=4409)
+            return
         headers = dict(self.scope.get('headers') or [])
         origin = headers.get(b'origin', b'').decode('latin-1')
         user = self.scope.get('user')

@@ -99,6 +99,7 @@ footer { display: flex; gap: 15px; justify-content: space-between; border-top: 1
 .demo-banner { position: fixed; left: 14px; bottom: 14px; z-index: 400; max-width: min(620px, calc(100vw - 220px)); border-radius: 14px !important; display: flex; flex-direction: column; gap: 2px;
   strong { font-size: .8rem; } small { font-weight: 500; font-size: .68rem; opacity: .85; } background: #2f2520; color: #fff;
   font: 700 .8rem/1.3 system-ui, sans-serif; padding: 8px 14px; border-radius: 99px; box-shadow: 0 6px 20px #0004; pointer-events: none;
+  .demo-reset { pointer-events: auto; align-self: flex-start; color: #ffd2b8; font-size: .72rem; padding: 2px 0; text-decoration: underline; background: none; border: 0; cursor: pointer; }
   strong::before { content: 'DEMO'; background: #fd5000; color: #fff; border-radius: 99px; padding: 2px 8px; margin-right: 8px; font-size: .7rem; letter-spacing: .06em; } }
 .demo-choices { display: grid; gap: 10px; margin: 18px 0 12px; .secondary { background: #fff; color: #4f2c1d; border: 2px solid #4f2c1d; } }
 .demo-credit { display: flex; gap: 12px; align-items: center; margin-top: 14px; font-size: .78rem; color: #6d5546; img { max-height: 48px; max-width: 120px; } p { margin: 0; } }

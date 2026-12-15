@@ -100,4 +100,8 @@ class Command(BaseCommand):
         _empty_folder(settings.NOTE_FILES_DIR)
         with transaction.atomic():
             seed()
+        from accounts import sandbox
+        if sandbox.enabled():
+            sandbox.remove_all()       # every visitor's copy goes at each reset
+            sandbox.build_template()   # new visitors start from the fresh made-up team
         self.stdout.write('Demo reset: made-up data only.')

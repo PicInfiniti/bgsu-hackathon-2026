@@ -70,12 +70,33 @@ def demo_view(request):
     role = data.get('role')
     if role not in ('coach', 'player'):
         return detail('Choose coach or player.', 422)
+    from . import sandbox
+    if sandbox.enabled() and not sandbox.create(request):   # a private copy of the made-up team for this visitor
+        return detail(sandbox.FULL, 503)
     user = User.objects.filter(email_key=email_key(demo_alias(role)), is_active=True).first()
     if user is None:
         return detail('The demo is being reset. Try again in a minute.', 503)
     user.backend = 'accounts.backends.EmailBackend'
     login(request, user)
     return JsonResponse({'user': user.public()})
+
+
+@require_POST
+@csrf_protect
+def demo_reset_view(request):
+    """Online demo only: "Reset my demo" puts this visitor's copy back to the fresh made-up team, signed in again."""
+    from . import sandbox
+    if not (demo.on() and sandbox.enabled()):
+        return detail('Not found.', 404)
+    if not request.user.is_authenticated or not getattr(request, 'sandbox_id', None):
+        return detail('Sign in to the demo first.', 401)
+    role = 'player' if request.user.role == 'player' else 'coach'
+    sandbox.reset(request)
+    request.session.flush()   # the fresh copy has no sessions: start a new one
+    user = User.objects.filter(email_key=email_key(demo_alias(role)), is_active=True).first()
+    user.backend = 'accounts.backends.EmailBackend'
+    login(request, user)
+    return JsonResponse({'user': user.public(), 'reset': True})
 
 
 @require_GET

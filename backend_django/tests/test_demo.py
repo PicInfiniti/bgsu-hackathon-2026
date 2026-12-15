@@ -9,8 +9,9 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 
 @pytest.fixture(autouse=True)
-def demo_container(monkeypatch):
+def demo_container(monkeypatch, settings):
     monkeypatch.setenv('DEMO_RESET_ALLOWED', '1')
+    settings.DEMO_SANDBOXES = False   # these tests cover the shared demo; test_demo_sandboxes.py covers private copies
 
 
 def test_reset_needs_the_container_lock_too(monkeypatch):

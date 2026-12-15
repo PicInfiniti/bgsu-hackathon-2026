@@ -13,6 +13,11 @@ This puts a **public demo** of the Django version online, so anyone with the lin
   services at the monthly limits (bandwidth, hours, build minutes) instead of billing. No custom domain is needed.
 - **Locked down.** Uploads, deleting, invites, sign-ups and account changes are turned off. Typing notes, chat,
   the calendar, the film room and strategy boards all work, and visitors' changes disappear at the next reset.
+- **A private copy per visitor.** "View as coach" / "View as player" gives each browser its own copy of the made-up
+  team (a small SQLite file, about 0.7 MB), so visitors never see each other's changes. "Reset my demo" in the banner
+  puts it back. Copies unused for 2 hours are deleted, at most 40 exist at once (the next visitor is asked to try
+  again in a few minutes), and all of them go at every reset. Live chat updates come by polling every 5 seconds
+  instead of a WebSocket, because the copies share user numbers.
 - **Calls are off.** Voice and video calls across the internet need a TURN relay server, which the free demo doesn't
   have, so the call buttons are hidden.
 - A banner and the sign-in page say "Demo with made-up data", with the team picInfiniti credit.
@@ -106,6 +111,9 @@ only when the file exists. The demo build leaves out the university's athletics 
 | `DEMO_RESET_HOUR_UTC` | `8` | Nightly reset at 08:00 UTC (3 am US Eastern) |
 | `PORT` | `10000` | Where the server listens |
 | `DEMO_AI_ALLOWED` | `0` | Keeps every AI call blocked in the demo |
+| `DEMO_SANDBOXES` | `1` (default) | A private copy of the made-up team per visitor; `0` = one shared demo |
+| `DEMO_SANDBOX_MAX` | `40` (default) | Most copies at once (about 0.7 MB each) |
+| `DEMO_SANDBOX_IDLE_MINUTES` | `120` (default) | A copy unused this long is deleted |
 
 Not set, on purpose: `AIVANA_API_KEY` (no AI in the demo) and `DATABASE_URL` (the free demo uses SQLite inside the
 container). Render's free Postgres is deleted 30 days after creation, so it is not used. For a real, lasting version later, add a PostgreSQL database and set `DATABASE_URL` to it. The code

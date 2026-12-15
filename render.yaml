@@ -30,4 +30,9 @@ services:
         value: "10000"
       - key: DEMO_AI_ALLOWED
         value: "0"
+      # Each visitor gets a private copy of the made-up team; at most 40 at once, deleted after 2 hours unused.
+      - key: DEMO_SANDBOXES
+        value: "1"
+      - key: DEMO_SANDBOX_MAX
+        value: "40"
       # No DATABASE_URL: Render's free Postgres is deleted 30 days after creation, so the demo keeps using SQLite.

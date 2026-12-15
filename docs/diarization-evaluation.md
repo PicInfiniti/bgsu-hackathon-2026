@@ -142,7 +142,7 @@ When the coach stops:
 If anything fails (no models, no microphone, too short, the coach skips), the lines stay and can be tagged by hand.
 
 **Browser check (Edge, fake microphone playing held-out synthetic meetings, real models, stand-in speech-to-text):**
-three clean voices 30/30 lines right, three voices with interruptions 26/30, two similar men's voices 22/24; the
+three clean voices 30/30 lines right, three voices with interruptions 25–26/30 (varies between runs), two similar men's voices 22/24; the
 right number of groups each time; no request left the site; saved lines carry no voice data.
 
 ### Not yet done or tested

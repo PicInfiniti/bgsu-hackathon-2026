@@ -5,11 +5,16 @@ on `main`.
 
 ## Unreleased: consolidation (December 2026)
 
+- **Online demo: a private copy per visitor.** "View as coach" / "View as player" now gives each browser its own
+  copy of the made-up team (a small SQLite file), so visitors never see each other's changes. "Reset my demo" in the
+  banner restores it. At most 40 copies, each deleted after 2 hours unused and at every reset; chat polls instead of
+  using a WebSocket. Tested locally (Django tests and an Edge check with two visitors); not deployed.
+
 - **Speaker grouping in the Voice tab (Experimental, opt-in, on the coach's device).** The page records the
   microphone locally, groups voices in a Web Worker (Silero VAD + CAM++ with onnxruntime-web), and gives each dictated
   line a "Speaker N" group that the coach names. Consent is asked for every recording; no audio or voice data is
   uploaded or stored. Models are set up with `scripts/get_speaker_models.py` (free, pinned SHA-256, not committed,
-  kept out of the Docker image). Tested on synthetic voices only: Edge browser test 30/30, 26/30 and 22/24 lines in
+  kept out of the Docker image). Tested on synthetic voices only: Edge browser test 30/30, 25–26/30 and 22/24 lines in
   the right group. Volunteer test kit: `docs/volunteer-voice-test.md`, `scripts/score_voice_groups.py`.
 
 Focus: make what exists reliable, tested and documented. No large new features.
