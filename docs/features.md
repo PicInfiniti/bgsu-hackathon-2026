@@ -129,7 +129,7 @@ Nothing is marked as verified without one.
 ## Planned (not built)
 
 These are in `docs/roadmap.md`, in priority order:
-1. Speaker grouping from one microphone (diarization), with names set by the coach: evaluation first
+1. Speaker grouping from one microphone (diarization), with names set by the coach: prototype evaluated on synthetic voices (see diarization-evaluation.md), not built into the app yet
 2. A needs-a-follow-up dashboard
 3. Stop homework from also appearing as feedback (the main cause of the confidence miscalibration)
 4. Fixed categories plus free tags

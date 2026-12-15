@@ -45,6 +45,8 @@ Focus: make what exists reliable, tested and documented. No large new features.
   longer shown. Skill checks are written observations instead of 1–5 scores. Film packs never show a grade. "Attitude"
   is no longer a program standard. Ask Aivana and the preparation brief are told never to grade, rank or compare
   players. Older numbers stay in the database; nothing was deleted.
+- Speaker grouping from one microphone was evaluated as a separate browser prototype on synthetic voices
+  (docs/diarization-evaluation.md). It is not part of the app yet.
 - Four low-contrast spots found when more data is on screen were fixed; video players from YouTube and Vimeo are left out
   of the accessibility scan (third-party pages).
 
